@@ -1,0 +1,89 @@
+.graph { flex: 1; min-height: 180px; }
+.graph-canvas { flex: 1; min-height: 0; position: relative; background: var(--bg);
+  --grid: color-mix(in srgb, var(--vscode-editorIndentGuide-background, #404040) 55%, transparent);
+  --edge: var(--vscode-tree-indentGuidesStroke, #585858);
+  --page: var(--vscode-textLink-foreground, #3794ff);
+  --shared: var(--vscode-charts-purple, #b180d7);
+  --muted-fg: var(--vscode-descriptionForeground, #9d9d9d);
+  --node-bg: var(--vscode-editorWidget-background, #252526);
+  --node-border: var(--vscode-widget-border, var(--line)); }
+
+/* Toolbar */
+.graph-toolbar { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.segmented { display: flex; border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 3px; overflow: hidden; flex: none; }
+.segmented button { border: 0; border-radius: 0; padding: 1px 8px; font-size: 11px; background: transparent; color: var(--fg); }
+.segmented button[aria-checked="true"] { background: var(--vscode-inputOption-activeBackground, #2489db82); color: var(--vscode-inputOption-activeForeground, inherit); }
+.crumbs { display: flex; align-items: center; min-width: 0; overflow: hidden; font-size: 12px; margin-left: 4px; }
+.crumbs > span { display: flex; align-items: center; min-width: 0; }
+.crumbs button { border: 0; background: transparent; padding: 0 3px; color: var(--muted); border-radius: 3px; overflow: hidden; text-overflow: ellipsis; }
+.crumbs button:hover { color: var(--fg); background: var(--vscode-toolbar-hoverBackground); filter: none; }
+.crumbs button.current { color: var(--fg); }
+.selection-info { margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }
+.crumbs { flex-shrink: 0; max-width: 55%; }
+.crumbs .sep { color: var(--muted); opacity: .6; }
+
+/* Edges stay behind nodes and quiet */
+.react-flow { --xy-background-color: var(--bg); }
+.react-flow__edge-path { stroke: var(--edge); stroke-width: 1; fill: none; shape-rendering: geometricPrecision; }
+.react-flow__edge.on-path .react-flow__edge-path { stroke: var(--accent); }
+.react-flow__handle { opacity: 0; width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; }
+.react-flow__node:hover { z-index: 1000 !important; }
+
+/* Nodes: compact pills, name first */
+.map-node { position: relative; display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 4px 0 6px; border: 1px solid var(--node-border); border-radius: 4px; background: var(--node-bg); color: var(--fg); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.map-node:hover { border-color: var(--vscode-list-focusOutline, var(--accent)); }
+.map-node .kind { flex: none; width: 14px; height: 14px; color: var(--muted-fg); }
+.node-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.map-node .badge { flex: none; display: inline-flex; align-items: center; color: var(--muted-fg); font-size: 10px; }
+.map-node .badge.shared { color: var(--shared); }
+.shared-icon { width: 12px; height: 12px; }
+.map-node .toggle { flex: none; margin-left: auto; min-width: 18px; height: 16px; padding: 0 4px; border: 0; border-radius: 8px; font-size: 10px; line-height: 16px; background: var(--vscode-badge-background, #616161); color: var(--vscode-badge-foreground, #fff); }
+.map-node .toggle[aria-expanded="true"] { background: transparent; color: var(--muted-fg); opacity: 0; }
+.map-node:hover .toggle[aria-expanded="true"], .map-node.selected .toggle[aria-expanded="true"] { opacity: 1; }
+.map-node .toggle:hover { filter: brightness(1.2); }
+
+.map-node.kind-root { font-weight: 600; border-color: color-mix(in srgb, var(--accent) 60%, var(--node-border)); }
+.map-node.kind-root .kind { color: var(--fg); }
+.map-node.kind-page { font-weight: 600; background: color-mix(in srgb, var(--page) 13%, var(--node-bg)); border-color: color-mix(in srgb, var(--page) 45%, var(--node-border)); }
+.map-node.kind-page .kind { color: var(--page); }
+.map-node.kind-layout { background: transparent; color: var(--muted-fg); border-color: color-mix(in srgb, var(--muted-fg) 35%, transparent); }
+.map-node.kind-wrapper, .map-node.kind-utility { background: transparent; color: var(--muted-fg); border-style: dashed; border-color: color-mix(in srgb, var(--muted-fg) 30%, transparent); }
+.map-node.kind-utility .node-name { font-style: italic; }
+
+.map-node.on-path { border-color: color-mix(in srgb, var(--accent) 55%, var(--node-border)); }
+.map-node.twin { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.map-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* Hover card: file, classification, usage and actions */
+.node-card { display: none; position: absolute; left: -1px; top: calc(100% + 4px); z-index: 10; min-width: 220px; max-width: 360px; padding: 6px 8px; border-radius: 4px; cursor: default; white-space: normal; font-weight: normal; font-style: normal; font-size: 12px; text-align: left;
+  color: var(--vscode-editorHoverWidget-foreground, var(--fg)); background: var(--vscode-editorHoverWidget-background, var(--panel)); border: 1px solid var(--vscode-editorHoverWidget-border, var(--line)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0006); }
+.map-node:hover .node-card { display: block; animation: card-in .12s .35s both; }
+@keyframes card-in { from { opacity: 0; } to { opacity: 1; } }
+.card-title { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+.card-line { color: var(--muted-fg); line-height: 1.45; overflow-wrap: anywhere; }
+.card-line.mono, .mono { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; }
+.card-actions { display: flex; gap: 2px; margin-top: 4px; }
+
+/* Semantic zoom: drop secondary detail first, keep the architecture readable */
+.zoom-mid .map-node .badge.repeat, .zoom-mid .map-node.kind-component .kind, .zoom-mid .map-node .toggle[aria-expanded="true"] { display: none; }
+.zoom-far .map-node .badge, .zoom-far .map-node .toggle { display: none; }
+.zoom-far .map-node.kind-component, .zoom-far .map-node.kind-utility, .zoom-far .map-node.kind-wrapper { opacity: .55; }
+
+.legend { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 10px; align-items: center; padding: 2px 6px; font-size: 11px; color: var(--muted-fg); background: color-mix(in srgb, var(--bg) 85%, transparent); border-radius: 3px; pointer-events: none; }
+.legend span { display: inline-flex; align-items: center; gap: 3px; }
+.legend .kind { width: 12px; height: 12px; }
+.legend .kind-page .kind { color: var(--page); }
+.legend .shared-icon { color: var(--shared); }
+.notice { position: absolute; top: 8px; right: 8px; max-width: 280px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; font-size: 11px; }
+.empty { padding: 28px; color: var(--muted); max-width: 400px; }
+
+/* Minimap */
+.react-flow__minimap { margin: 8px; border: 1px solid var(--line); border-radius: 3px; overflow: hidden;
+  --xy-minimap-background-color: var(--panel); --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 70%, transparent);
+  --xy-minimap-mask-stroke-color: var(--accent); --xy-minimap-mask-stroke-width: 1; }
+.react-flow__minimap-node { fill: color-mix(in srgb, var(--fg) 30%, transparent); stroke: none; }
+.react-flow__minimap-node.kind-page { fill: var(--page); }
+.react-flow__minimap-node.kind-root { fill: var(--accent); }
+.react-flow__minimap-node.selected { fill: var(--accent); stroke: var(--fg); stroke-width: 2; }
+.crumbs button.outside { opacity: .75; }
+.graph-toolbar button.icon[aria-pressed="true"] { background: var(--vscode-inputOption-activeBackground, #2489db82); color: var(--vscode-inputOption-activeForeground, inherit); }

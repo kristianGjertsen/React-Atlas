@@ -1,0 +1,27 @@
+# Dependencies and build output (npm install / npm run build recreate them)
+node_modules/
+dist/
+demo/dist/
+out/
+coverage/
+.vscode-test/
+*.vsix
+*.tgz
+
+# Logs, secrets, OS files
+*.log
+npm-debug.log*
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Local only
+# Launch command with paths on this machine
+command.txt
+# Runtime files of another tool (GitHub Copilot modernization), including its telemetry scripts
+.github/modernize/
+# Internal planning notes
+PLAN.md
+# Screenshot of the previous UI
+docs/preview.png

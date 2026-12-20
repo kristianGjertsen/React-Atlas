@@ -1,0 +1,28 @@
+.tree-rows { outline: none; }
+.tree-row { --row-bg: transparent; position: relative; display: flex; align-items: center; gap: 4px; height: 22px; padding-right: 8px; cursor: pointer; white-space: nowrap; user-select: none; background: var(--row-bg); }
+.tree-row:hover { --row-bg: var(--vscode-list-hoverBackground, #2a2d2e); }
+.tree-row.selected { --row-bg: var(--vscode-list-inactiveSelectionBackground, #37373d); color: var(--vscode-list-inactiveSelectionForeground, inherit); }
+.tree-row:focus { outline: 1px solid var(--vscode-list-focusOutline, var(--accent)); outline-offset: -1px; }
+.tree-rows:focus-within .tree-row.selected { --row-bg: var(--vscode-list-activeSelectionBackground, #04395e); color: var(--vscode-list-activeSelectionForeground, #fff); }
+.guide { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--vscode-tree-indentGuidesStroke, #585858); opacity: 0; transition: opacity .1s; }
+.tree-rows:hover .guide, .tree-rows:focus-within .guide { opacity: .45; }
+.twistie { flex: none; width: 16px; height: 16px; display: grid; place-items: center; }
+.chevron { width: 16px; height: 16px; transition: transform .1s; }
+.chevron.open { transform: rotate(90deg); }
+.tree-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tree-row .kind { flex: none; width: 16px; height: 16px; padding: 1px; color: var(--muted); }
+.tree-row.kind-page .kind { color: var(--vscode-textLink-foreground, #3794ff); }
+.tree-row.kind-layout .tree-name, .tree-row.kind-wrapper .tree-name, .tree-row.kind-utility .tree-name { color: var(--vscode-descriptionForeground); }
+.tree-row.selected .tree-name { color: inherit; }
+.shared-dot { flex: none; width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: var(--vscode-charts-purple, #b180d7); opacity: .85; }
+.tree-row.twin { box-shadow: inset 2px 0 var(--accent); }
+/* Actions overlay the row end on hover, so nothing shifts. */
+.row-actions { position: absolute; right: 0; top: 0; bottom: 0; display: flex; align-items: center; gap: 0; padding: 0 4px 0 8px; visibility: hidden;
+  background: linear-gradient(var(--row-bg), var(--row-bg)), var(--vscode-sideBar-background, var(--panel)); }
+.tree-row:hover .row-actions, .tree-row:focus .row-actions { visibility: visible; }
+.row-actions button.icon { width: 20px; height: 20px; padding: 2px; }
+button.icon { display: grid; place-items: center; width: 22px; height: 22px; padding: 3px; border: 0; border-radius: 5px; background: transparent; color: inherit; }
+button.icon:hover { background: var(--vscode-toolbar-hoverBackground, #5a5d5e50); filter: none; }
+button.icon svg { width: 16px; height: 16px; }
+.icon-actions { display: flex; gap: 2px; }
+.tree-note { padding: 6px 20px; }

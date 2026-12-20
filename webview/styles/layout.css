@@ -1,0 +1,17 @@
+.shell { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.workspace { display: flex; flex: 1; min-height: 0; }
+.sidebar { flex: none; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.sash { flex: none; width: 4px; margin: 0 -2px; z-index: 5; cursor: col-resize; position: relative; }
+.sash::after { content: ""; position: absolute; inset: 0 1.5px; background: var(--line); }
+.sash:hover::after, body.resizing .sash::after { inset: 0; background: var(--vscode-sash-hoverBorder, var(--accent)); transition: background .1s .3s; }
+.sash.will-hide::after { background: var(--vscode-descriptionForeground); }
+body.resizing { cursor: col-resize; user-select: none; }
+.workspace > .graph { flex: 1; min-width: 0; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+h2 { font-size: 13px; margin: 0 0 4px; }
+small, .hint { color: var(--muted); font-size: 11px; }
+.hint { line-height: 1.5; }
+input { min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); }
+.notice-inline { padding: 6px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.error { background: var(--vscode-inputValidation-errorBackground, #5a1d1d); color: var(--vscode-foreground, #fff); padding: 6px 12px; display: flex; justify-content: space-between; }

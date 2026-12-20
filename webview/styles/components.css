@@ -1,0 +1,13 @@
+/* Sidebar at the density of the native Explorer: 22px rows, 13px text, 12px indentation. */
+.component-list { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--vscode-sideBar-background, var(--panel)); color: var(--vscode-sideBarTitle-foreground, var(--fg)); font-size: 13px; }
+.list-heading { flex: none; display: flex; justify-content: space-between; align-items: center; height: 35px; padding: 0 8px 0 20px; }
+.list-heading h2 { margin: 0; font-size: 11px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; color: var(--vscode-sideBarTitle-foreground, var(--fg)); }
+.list-heading .icon-actions { opacity: 0; transition: opacity .1s; }
+.component-list:hover .list-heading .icon-actions, .list-heading .icon-actions:focus-within { opacity: 1; }
+.component-list input.filter { flex: none; margin: 0 8px 4px 12px; width: auto; height: 24px; padding: 0 6px; font-size: 13px; border-radius: 2px; border: 1px solid var(--vscode-input-border, transparent); background: var(--vscode-input-background, var(--bg)); color: var(--vscode-input-foreground, var(--fg)); }
+.component-list input.filter::placeholder { color: var(--vscode-input-placeholderForeground, var(--muted)); }
+.component-list .tree-rows { flex: 1; min-height: 0; overflow: auto; padding: 0 0 8px; }
+.component-list .hint { padding: 0 20px; }
+.section-header { display: flex; align-items: center; gap: 2px; width: 100%; height: 22px; margin-top: 6px; padding: 0 8px 0 4px; border: 0; border-top: 1px solid var(--vscode-sideBarSectionHeader-border, var(--line)); border-radius: 0; background: var(--vscode-sideBarSectionHeader-background, transparent); color: var(--vscode-sideBarSectionHeader-foreground, var(--fg)); font-size: 11px; font-weight: 700; text-transform: uppercase; text-align: left; }
+.section-header:hover { filter: none; }
+.section-header .count { margin-left: auto; font-weight: 400; color: var(--muted); }

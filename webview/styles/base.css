@@ -1,0 +1,54 @@
+:root {
+  color-scheme:dark;
+  --bg:var(--vscode-editor-background,#181b20);
+  --panel:var(--vscode-sideBar-background,#20242b);
+  --fg:var(--vscode-editor-foreground,#dbe1e9);
+  --muted:var(--vscode-descriptionForeground,#98a4b5);
+  --line:var(--vscode-panel-border,#343c48);
+  --accent:var(--vscode-focusBorder,#5395f8);
+  --button:var(--vscode-button-secondaryBackground,#303947);
+  --button-fg:var(--vscode-button-secondaryForeground,#dce5f1);
+}
+* {
+  box-sizing:border-box;
+}
+html,body,#root {
+  height:100%;
+  width:100%;
+  margin:0;
+  overflow:hidden;
+}
+body {
+  color:var(--fg);
+  background:var(--bg);
+  font:var(--vscode-font-size,13px)/1.4 var(--vscode-font-family,system-ui,sans-serif);
+}
+button,input,select {
+  font:inherit;
+  color:inherit;
+}
+button {
+  cursor:pointer;
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:var(--button);
+  color:var(--button-fg);
+  padding:6px 10px;
+}
+button:hover {
+  filter:brightness(1.16);
+}
+button:focus-visible,input:focus-visible,select:focus-visible {
+  outline:2px solid var(--accent);
+  outline-offset:1px;
+}
+button:disabled {
+  opacity:.45;
+  cursor:not-allowed;
+}
+
+/* The extension's own icons (icons/*.svg) keep their colors; darker in light themes, plain in high contrast. */
+.brand-icon { --brand: #ABC5DC; stroke: var(--brand); fill: var(--brand); }
+.brand-icon path { fill: none; }
+body.vscode-light .brand-icon { --brand: #3F5F7D; }
+body.vscode-high-contrast .brand-icon, body.vscode-high-contrast-light .brand-icon { --brand: currentColor; }

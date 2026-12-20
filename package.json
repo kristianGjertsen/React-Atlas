@@ -1,0 +1,389 @@
+{
+  "name": "component-explorer-map",
+  "displayName": "Component Explorer Map",
+  "description": "Navigate React pages and component trees, order files by component flow, and preview components in isolation.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "local-dev",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onCommand:componentExplorer.open",
+    "onCommand:componentExplorer.preview",
+    "onView:componentExplorer.files",
+    "onView:componentExplorer.previewView",
+    "onCommand:componentExplorer.revealInMap",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascriptreact",
+    "onLanguage:typescript",
+    "onLanguage:javascript"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "componentExplorer.open",
+        "title": "Component Explorer: Open Component Graph (how your components render each other)",
+        "icon": {
+          "light": "icons/graph-light.svg",
+          "dark": "icons/graph.svg"
+        }
+      },
+      {
+        "command": "componentExplorer.preview",
+        "title": "Component Explorer: Live Preview (render the component at the cursor on its own)",
+        "icon": {
+          "light": "icons/preview-light.svg",
+          "dark": "icons/preview.svg"
+        }
+      },
+      {
+        "command": "componentExplorer.files.sortFlow",
+        "title": "Sort by Component Flow (the order the app renders files)",
+        "category": "Component Files",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
+        "command": "componentExplorer.files.sortManual",
+        "title": "Sort Manually (drag files and folders into your own order)",
+        "category": "Component Files",
+        "icon": "$(list-ordered)"
+      },
+      {
+        "command": "componentExplorer.files.refresh",
+        "title": "Refresh (read files and imports again)",
+        "category": "Component Files",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "componentExplorer.files.moveUp",
+        "title": "Move Up",
+        "category": "Component Files",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "componentExplorer.files.moveDown",
+        "title": "Move Down",
+        "category": "Component Files",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "componentExplorer.files.resetFolder",
+        "title": "Reset Order in Folder",
+        "category": "Component Files"
+      },
+      {
+        "command": "componentExplorer.files.resetAll",
+        "title": "Reset Manual Order (back to Component Flow everywhere)",
+        "category": "Component Files"
+      },
+      {
+        "command": "componentExplorer.files.openToSide",
+        "title": "Open to the Side",
+        "category": "Component Files"
+      },
+      {
+        "command": "componentExplorer.files.revealInExplorer",
+        "title": "Reveal in Explorer View",
+        "category": "Component Files"
+      },
+      {
+        "command": "componentExplorer.files.copyRelativePath",
+        "title": "Copy Relative Path",
+        "category": "Component Files"
+      },
+      {
+        "command": "componentExplorer.previewInWindow",
+        "title": "Live Preview: Open in New Window (for example on another screen)",
+        "category": "Component Explorer",
+        "icon": "$(link-external)"
+      },
+      {
+        "command": "componentExplorer.previewInEditor",
+        "title": "Live Preview: Open as Editor Tab (next to your code)",
+        "category": "Component Explorer",
+        "icon": "$(split-horizontal)"
+      },
+      {
+        "command": "componentExplorer.previewToPanel",
+        "title": "Live Preview: Move Back to Panel",
+        "category": "Component Explorer",
+        "icon": "$(layout-panel)"
+      },
+      {
+        "command": "componentExplorer.revealInMap",
+        "title": "Reveal in Component Explorer",
+        "category": "Component Explorer",
+        "icon": {
+          "light": "icons/graph-light.svg",
+          "dark": "icons/graph.svg"
+        }
+      },
+      {
+        "command": "componentExplorer.showUsages",
+        "title": "Show Component Usages (files that render this component)",
+        "category": "Component Explorer"
+      },
+      {
+        "command": "componentExplorer.previewComponent",
+        "title": "Live Preview: Preview Component",
+        "category": "Component Explorer"
+      }
+    ],
+    "configuration": {
+      "title": "Component Explorer",
+      "properties": {
+        "componentExplorer.maxFiles": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 20,
+          "maximum": 10000,
+          "description": "Maximum number of source files analyzed."
+        },
+        "componentExplorer.livePreview.location": {
+          "type": "string",
+          "enum": [
+            "panel",
+            "editor",
+            "window"
+          ],
+          "default": "panel",
+          "enumDescriptions": [
+            "In the panel next to the terminal. Drag its tab to the side bar or secondary side bar to move it.",
+            "As an editor tab beside the code.",
+            "In its own floating window."
+          ],
+          "description": "Where Live Preview opens. You can always move it later with the buttons in its title bar."
+        },
+        "componentExplorer.codeLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show \"8 usages · 3 pages | Open in Graph | Live Preview\" above each React component definition."
+        }
+      }
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "componentExplorer.open",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.preview",
+          "when": "resourceLangId == typescriptreact || resourceLangId == javascriptreact",
+          "group": "navigation@2"
+        },
+        {
+          "command": "componentExplorer.previewToPanel",
+          "when": "activeWebviewPanelId == 'componentExplorer.previewWindow'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.previewInWindow",
+          "when": "activeWebviewPanelId == 'componentExplorer.previewWindow' && !isAuxiliaryWindowFocusedContext",
+          "group": "navigation@2"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "componentExplorer.files.sortManual",
+          "when": "view == componentExplorer.files && componentExplorer.files.mode != manual",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.files.sortFlow",
+          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.files.refresh",
+          "when": "view == componentExplorer.files",
+          "group": "navigation@2"
+        },
+        {
+          "command": "componentExplorer.files.resetAll",
+          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "group": "2_reset"
+        },
+        {
+          "command": "componentExplorer.previewInWindow",
+          "when": "view == componentExplorer.previewView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.previewInEditor",
+          "when": "view == componentExplorer.previewView",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "componentExplorer.revealInMap",
+          "when": "view == componentExplorer.files && viewItem == file.source",
+          "group": "inline"
+        },
+        {
+          "command": "componentExplorer.revealInMap",
+          "when": "view == componentExplorer.files && viewItem == file.source",
+          "group": "navigation@0"
+        },
+        {
+          "command": "componentExplorer.files.openToSide",
+          "when": "view == componentExplorer.files && viewItem =~ /^file/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "componentExplorer.files.revealInExplorer",
+          "when": "view == componentExplorer.files",
+          "group": "navigation@2"
+        },
+        {
+          "command": "componentExplorer.files.moveUp",
+          "when": "view == componentExplorer.files && viewItem =~ /^(file|file\\.source|folder)$/",
+          "group": "5_order@1"
+        },
+        {
+          "command": "componentExplorer.files.moveDown",
+          "when": "view == componentExplorer.files && viewItem =~ /^(file|file\\.source|folder)$/",
+          "group": "5_order@2"
+        },
+        {
+          "command": "componentExplorer.files.resetFolder",
+          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "group": "5_order@3"
+        },
+        {
+          "command": "componentExplorer.files.copyRelativePath",
+          "when": "view == componentExplorer.files",
+          "group": "6_copypath@1"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "componentExplorer.files.moveUp",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.files.moveDown",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.files.resetFolder",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.files.openToSide",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.files.revealInExplorer",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.files.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.revealInMap",
+          "when": "editorLangId =~ /^(typescript|javascript)(react)?$/"
+        },
+        {
+          "command": "componentExplorer.showUsages",
+          "when": "false"
+        },
+        {
+          "command": "componentExplorer.previewComponent",
+          "when": "false"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "componentExplorer.revealInMap",
+          "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(tsx|jsx|ts|js|mts|mjs)$/",
+          "group": "navigation@20"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "componentExplorer.revealInMap",
+          "when": "resourceExtname =~ /^\\.(tsx|jsx|ts|js|mts|mjs)$/",
+          "group": "1_cutcopypaste@90"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "panel": [
+        {
+          "id": "componentExplorerPanel",
+          "title": "Component Preview",
+          "icon": "$(eye)"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "componentExplorer.files",
+          "name": "Component Files",
+          "icon": "$(type-hierarchy-sub)",
+          "contextualTitle": "Component Files"
+        }
+      ],
+      "componentExplorerPanel": [
+        {
+          "type": "webview",
+          "id": "componentExplorer.previewView",
+          "name": "Live Preview"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "componentExplorer.files",
+        "contents": "Open a folder to see its files ordered by React component flow.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "componentExplorer.files.moveUp",
+        "key": "alt+up",
+        "when": "focusedView == componentExplorer.files"
+      },
+      {
+        "command": "componentExplorer.files.moveDown",
+        "key": "alt+down",
+        "when": "focusedView == componentExplorer.files"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "demo": "vite --config demo/vite.config.mjs",
+    "demo:build": "vite build --config demo/vite.config.mjs",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/vscode": "1.90.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "@vscode/vsce": "^3.6.0",
+    "@xyflow/react": "^12.12.1",
+    "esbuild": "^0.25.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "~5.9.0",
+    "vite": "^6.3.0"
+  }
+}
