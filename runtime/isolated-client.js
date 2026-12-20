@@ -29,6 +29,46 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   const emit = (type, data = {}) => window.parent.postMessage({ channel, type, ...data }, '*');
   const report = message => emit('isolatedError', { message: String(message) });
 
+  /**
+   * How wide the rendered component is, for the Desktop and Mobile screen sizes: the right edge of what is
+   * painted (text, media, controls, and boxes with a background, border or shadow) plus the container's
+   * padding. A full-width header counts the whole width; a button or a plain block of text only its own.
+   */
+  const PAINTED_TAGS = /^(img|svg|video|canvas|input|textarea|select|button|iframe|picture)$/i;
+  function paintedWidth() {
+    let right = 0;
+    const range = document.createRange();
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(), seen = 0; node && seen < 5000; node = walker.nextNode(), seen++) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (!node.textContent.trim()) continue;
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        if (box.width) right = Math.max(right, box.right);
+        continue;
+      }
+      const box = node.getBoundingClientRect();
+      if (!box.width || !box.height) continue;
+      const style = getComputedStyle(node);
+      const border = ['Top', 'Right', 'Bottom', 'Left'].some(side => style['border' + side + 'Style'] !== 'none' && parseFloat(style['border' + side + 'Width']) > 0);
+      const background = style.backgroundImage !== 'none' || !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(style.backgroundColor);
+      if (PAINTED_TAGS.test(node.tagName) || border || background || style.boxShadow !== 'none') right = Math.max(right, box.right);
+    }
+    return Math.ceil(right + parseFloat(getComputedStyle(container).paddingRight || '0'));
+  }
+  let sizeTimer = 0;
+  let reportedWidth = -1;
+  const reportSize = () => {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(() => {
+      const width = paintedWidth();
+      if (width !== reportedWidth) { reportedWidth = width; emit('contentSize', { width }); }
+    }, 120);
+  };
+  new ResizeObserver(reportSize).observe(container);
+  new MutationObserver(reportSize).observe(container, { childList: true, subtree: true, attributes: true, characterData: true });
+  window.addEventListener('resize', reportSize);
+
   // Components props refer to: loaded before the first render. Anything missing renders as a placeholder.
   const loaded = {};
   const ready = Promise.all(Object.entries(components).map(async ([id, load]) => {

@@ -109,10 +109,85 @@ export function analyzeProject(root: string, files: string[], truncated = false)
     return undefined;
   }
 
+  const symbolOf = (node: ts.Node) => {
+    let symbol = checker.getSymbolAtLocation(node);
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) { try { symbol = checker.getAliasedSymbol(symbol); } catch {} }
+    return symbol;
+  };
+
+  /**
+   * JSX outside every component, in a module-level variable or helper function: route tables such as
+   * `const pages = { '/': <Home /> }`, `const routes = [{ path, element: <Home /> }]` or
+   * `const router = createBrowserRouter(routes)`. A component that refers to one renders its elements,
+   * also through other module-level variables and across files.
+   */
+  interface Detached { elements: { node: ts.JsxOpeningElement | ts.JsxSelfClosingElement; source: ts.SourceFile }[]; refs: Set<ts.Symbol> }
+  const detached = new Map<ts.Symbol, Detached>();
+  const detachedNames = new Set<string>();
+  for (const source of sources) {
+    for (const statement of source.statements) {
+      const declarations: (ts.VariableDeclaration | ts.FunctionDeclaration)[] = ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations.filter(d => ts.isIdentifier(d.name) && d.initializer)
+        : ts.isFunctionDeclaration(statement) && statement.name && statement.body ? [statement] : [];
+      for (const declaration of declarations) {
+        const body = ts.isFunctionDeclaration(declaration) ? declaration.body : declaration.initializer;
+        if (definitions.has(declaration) || !declaration.name || !body) continue;
+        const symbol = symbolOf(declaration.name);
+        if (!symbol) continue;
+        const entry: Detached = { elements: [], refs: new Set() };
+        const walk = (node: ts.Node) => {
+          if (definitions.has(node)) return; // a component's own JSX belongs to that component
+          if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) entry.elements.push({ node, source });
+          else if (ts.isIdentifier(node) && node.text !== (declaration.name as ts.Identifier).text) {
+            const referenced = symbolOf(node);
+            if (referenced) entry.refs.add(referenced);
+          }
+          ts.forEachChild(node, walk);
+        };
+        walk(body);
+        detached.set(symbol, entry);
+        detachedNames.add((declaration.name as ts.Identifier).text);
+      }
+    }
+  }
+  function detachedElements(symbol: ts.Symbol, seen = new Set<ts.Symbol>()): Detached['elements'] {
+    const entry = detached.get(symbol);
+    if (!entry || seen.has(symbol)) return [];
+    seen.add(symbol);
+    return [...entry.elements, ...[...entry.refs].flatMap(ref => detachedElements(ref, seen))];
+  }
+  /** The route of an element in a table keyed by path: `{ '/kontakt': <ContactPage /> }`. */
+  function keyedRoute(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement): string | undefined {
+    let parent = (ts.isJsxSelfClosingElement(node) ? node : node.parent).parent;
+    while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent))) parent = parent.parent;
+    if (!parent || !ts.isPropertyAssignment(parent)) return undefined;
+    const key = ts.isStringLiteral(parent.name) || ts.isNoSubstitutionTemplateLiteral(parent.name) ? parent.name.text : undefined;
+    return key !== undefined && /^[/*]/.test(key) ? key : undefined;
+  }
+
   const connections: Connection[] = [];
   const stats = (component: Component) => component.renders ??= { children: false, outlet: false, host: 0, jsx: 0 };
+  /** Each module-level table counts once per component that refers to it. */
+  const usedTables = new Set<string>();
   function visitUsages(source: ts.SourceFile, node: ts.Node, owner?: Component, ownerNode?: ts.Node) {
     if (definitions.has(node)) { owner = definitions.get(node); ownerNode = node; }
+    if (owner && ts.isIdentifier(node) && detachedNames.has(node.text)) {
+      const symbol = symbolOf(node);
+      if (symbol && detached.has(symbol) && !usedTables.has(owner.id + '>' + node.text)) {
+        usedTables.add(owner.id + '>' + node.text);
+        const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
+        for (const element of detachedElements(symbol)) {
+          const renders = stats(owner);
+          renders.jsx++;
+          if (/^[a-z]/.test(element.node.tagName.getText(element.source))) renders.host++;
+          const target = resolve(element.node.tagName);
+          if (!target || target.id === owner.id) continue;
+          const route = routeOf(element.node, element.source) ?? keyedRoute(element.node);
+          connections.push({ id: owner.id + ':' + node.getStart(source) + ':' + element.source.fileName + ':' + element.node.getStart(element.source),
+            from: owner.id, to: target.id, line: pos.line + 1, order: node.getStart(source), ...(route !== undefined ? { route } : {}) });
+        }
+      }
+    }
     if (owner && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))) {
       const renders = stats(owner);
       renders.jsx++;

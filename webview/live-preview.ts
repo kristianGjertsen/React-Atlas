@@ -6,7 +6,10 @@ import { vscode } from './lib/vscode';
 type Props = Record<string, unknown>;
 type Mode = 'fields' | 'json';
 type Status = 'idle' | 'connecting' | 'live' | 'warning' | 'error';
-interface Saved { open?: boolean; width?: number; mode?: Mode; view?: View }
+interface Saved { open?: boolean; width?: number; mode?: Mode; view?: View; screen?: Screen }
+/** Panel renders at the panel's width, as before; Desktop and Mobile render at a screen width and zoom out when needed. */
+type Screen = 'fit' | 'desktop' | 'mobile';
+const SCREEN_WIDTH: Record<Exclude<Screen, 'fit'>, number> = { desktop: 1280, mobile: 390 };
 type View = 'single' | 'grid';
 type Axis = { prop: string; values: (string | number)[]; default?: string | number };
 
@@ -36,6 +39,9 @@ let width = saved.width ?? 280;
 let mode: Mode = saved.mode ?? 'fields';
 /** Preview or Variants; remembered between components, used where a component has variants. */
 let view: View = saved.view ?? 'single';
+let screen: Screen = saved.screen === 'desktop' || saved.screen === 'mobile' ? saved.screen : 'fit';
+/** How wide the rendered component is at the current screen width, as the frame reports it; 0 until it does. */
+let contentWidth = 0;
 /** The variant axis shown in Variants, per component (axes differ between components). */
 let axisIndex = 0;
 let axes: Axis[] = [];
@@ -58,7 +64,7 @@ const isComponent = (value: unknown) => !!value && typeof value === 'object' && 
 const isDate = (value: unknown) => !!value && typeof value === 'object' && typeof (value as Props).__ra_date === 'string' && Object.keys(value as Props).length === 1;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
-const persist = () => vscode.setState({ open, width, mode, view } satisfies Saved);
+const persist = () => vscode.setState({ open, width, mode, view, screen } satisfies Saved);
 
 function setStatus(state: Status, text: string, detail = '') {
   statusEl.dataset.state = state;
@@ -87,8 +93,8 @@ function post(data: Props) {
 function clearFrame() {
   frame?.remove(); frame = undefined; url = ''; connected = false; clearTimeout(wait);
   generated = applied = undefined; draft = {}; edited = false; calls.clear();
-  axes = []; axisIndex = 0;
-  showError(); renderInspector(); renderViews();
+  axes = []; axisIndex = 0; contentWidth = 0;
+  showError(); renderInspector(); renderViews(); fitFrame();
 }
 
 // ---------- Inspector ----------
@@ -292,6 +298,7 @@ function fromFrame(data: Props) {
     return;
   }
   if (data.type === 'openSource' && typeof data.url === 'string') { vscode.postMessage({ type: 'openSource', url: data.url }); return; }
+  if (data.type === 'contentSize' && typeof data.width === 'number') { contentWidth = data.width; fitFrame(); return; }
   if (data.type === 'isolatedReady') {
     connected = true; clearTimeout(wait);
     const wasClean = !applied || !dirty();
@@ -381,6 +388,7 @@ window.addEventListener('message', event => {
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.src = url;
   stage.prepend(frame);
+  fitFrame();
   wait = setTimeout(() => {
     if (!connected) setStatus('error', 'Not connected', 'The preview did not connect. Check the Vite server, or press Reconnect.');
   }, 15000);
@@ -471,6 +479,57 @@ document.querySelector('.follow')!.addEventListener('keydown', event => {
   next.focus();
   next.click();
 });
+
+// ---------- Screen size ----------
+
+const screenButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-screen]')];
+const zoomEl = $('zoom');
+/**
+ * Desktop and Mobile give the frame the screen's width, so media queries and breakpoints apply as on that
+ * screen. It zooms out only as far as the rendered component needs to fit: a full-width header shrinks to
+ * the panel, a button keeps its size. A component that fits is shown at 100%, centered when the whole
+ * screen fits too.
+ */
+function fitFrame() {
+  for (const button of screenButtons) {
+    const on = button.dataset.screen === screen;
+    button.setAttribute('aria-checked', String(on));
+    button.tabIndex = on ? 0 : -1;
+  }
+  stage.classList.toggle('screen', screen !== 'fit' && !!frame);
+  if (!frame) { zoomEl.hidden = true; return; }
+  if (screen === 'fit') {
+    frame.style.width = frame.style.height = frame.style.transform = frame.style.marginLeft = '';
+    zoomEl.hidden = true;
+    return;
+  }
+  const screenWidth = SCREEN_WIDTH[screen];
+  const available = stage.clientWidth;
+  const needed = Math.min(screenWidth, contentWidth || screenWidth);
+  const scale = Math.min(1, available / needed);
+  frame.style.width = screenWidth + 'px';
+  frame.style.height = stage.clientHeight / scale + 'px';
+  frame.style.transform = scale < 1 ? `scale(${scale})` : '';
+  frame.style.marginLeft = screenWidth * scale <= available ? (available - screenWidth * scale) / 2 + 'px' : '0';
+  zoomEl.hidden = false;
+  zoomEl.textContent = scale < 1 ? `${Math.round(scale * 100)}%` : '100%';
+  zoomEl.title = `${screen === 'desktop' ? 'Desktop' : 'Mobile'}: ${screenWidth} px wide` + (scale < 1 ? `, zoomed out to ${Math.round(scale * 100)}% so the component fits` : ', at full size');
+}
+function setScreen(next: Screen) {
+  screen = next;
+  persist();
+  fitFrame();
+}
+for (const button of screenButtons) button.addEventListener('click', () => setScreen(button.dataset.screen as Screen));
+document.querySelector('.screens')!.addEventListener('keydown', event => {
+  const key = (event as KeyboardEvent).key;
+  if (key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+  const index = screenButtons.findIndex(button => button.getAttribute('aria-checked') === 'true');
+  const next = screenButtons[(index + (key === 'ArrowRight' ? 1 : screenButtons.length - 1)) % screenButtons.length];
+  next.focus();
+  next.click();
+});
+new ResizeObserver(() => fitFrame()).observe(stage);
 
 $('reload').addEventListener('click', () => {
   clearFrame();

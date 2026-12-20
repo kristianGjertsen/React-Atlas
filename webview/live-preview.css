@@ -27,7 +27,8 @@ button.icon { flex: none; display: grid; place-items: center; width: 22px; heigh
 button.icon:hover { background: var(--vscode-toolbar-hoverBackground); }
 button.icon[aria-pressed="true"], button.icon[aria-checked="true"] { background: var(--vscode-inputOption-activeBackground, var(--vscode-toolbar-activeBackground)); color: var(--vscode-inputOption-activeForeground, inherit); outline: 1px solid var(--vscode-inputOption-activeBorder, transparent); outline-offset: -1px; }
 button.icon svg { width: 16px; height: 16px; }
-.follow { flex: none; display: flex; gap: 1px; }
+.follow, .screens { flex: none; display: flex; gap: 1px; }
+.zoom { flex: none; font-size: 11px; color: var(--vscode-descriptionForeground); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .views { flex: none; display: flex; padding: 1px; gap: 1px; border-radius: 6px; background: var(--vscode-input-background, rgba(127,127,127,.12)); }
 .views button { border: 0; border-radius: 5px; padding: 1px 8px; height: 20px; font: inherit; font-size: 11px; white-space: nowrap; background: transparent; color: var(--vscode-descriptionForeground); }
 .views button:hover { color: var(--vscode-foreground); }
@@ -38,6 +39,9 @@ button.icon svg { width: 16px; height: 16px; }
 /* Stage: everything that is left */
 .body { flex: 1; min-height: 0; display: flex; }
 #stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+/* Desktop and Mobile: the frame has the screen's width and is scaled to fit; the stage clips its layout box. */
+#stage.screen { overflow: hidden; background: var(--vscode-editorWidget-background, rgba(127,127,127,.08)); }
+#stage.screen iframe { transform-origin: 0 0; box-shadow: 0 0 0 1px var(--vscode-panel-border, rgba(127,127,127,.3)); }
 iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
 .message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; text-align: center; color: var(--vscode-descriptionForeground); }
 .error { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-start; gap: 6px; max-height: 45%; overflow: auto; padding: 6px 4px 6px 10px; background: var(--vscode-inputValidation-errorBackground, #5a1d1d); border-top: 1px solid var(--vscode-inputValidation-errorBorder, #be1100); color: var(--vscode-inputValidation-errorForeground, var(--vscode-foreground)); }

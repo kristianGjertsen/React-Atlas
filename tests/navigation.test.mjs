@@ -148,6 +148,15 @@ test('classification uses routes, relationships and source signals; uncertain st
   assert.equal(info.get('ScrollToTop').shared, false);
 });
 
+test('an unrendered file under pages/ is a file-system route only when no routes are declared in code', () => {
+  const c = (name, file) => ({ ...component(name, file), renders: { children: false, outlet: false, host: 2, jsx: 2 } });
+  const components = [c('App', 'src/App.tsx'), c('HomePage', 'src/pages/HomePage/HomePage.tsx'), c('Banner', 'src/pages/HomePage/Banner/Banner.tsx')];
+  const routed = { components, connections: [{ id: 'r', from: 'App', to: 'HomePage', order: 1, line: 1, route: '/' }], roots: ['App', 'Banner'], scanned: 3, truncated: false };
+  assert.equal(classify(routed).get('Banner').kind, 'component', 'React Router project: a folder name is not a route');
+  const next = { components, connections: [], roots: ['App', 'HomePage', 'Banner'], scanned: 3, truncated: false };
+  assert.equal(classify(next).get('Banner').kind, 'page', 'Next.js pages router');
+});
+
 test('sidebar tree: whole app from its roots, plus components only reachable through a cycle', () => {
   const withOrphans = { ...graph, components: [...graph.components, component('Loose'), component('A'), component('B')],
     connections: [...graph.connections, { id: 'a', from: 'A', to: 'B', order: 90, line: 1 }, { id: 'b', from: 'B', to: 'A', order: 91, line: 1 }],

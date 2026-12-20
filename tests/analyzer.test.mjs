@@ -63,6 +63,43 @@ test('routing and render signals: <Route element>, route objects, children and O
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('routes kept in module-level tables: keyed maps, route arrays, routers and helpers, across files', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-table-'));
+  try {
+    mkdirSync(path.join(root, 'src', 'pages'), { recursive: true });
+    const pages = path.join(root, 'src', 'pages', 'index.tsx');
+    const routes = path.join(root, 'src', 'routes.tsx');
+    const app = path.join(root, 'src', 'App.tsx');
+    const router = path.join(root, 'src', 'Router.tsx');
+    writeFileSync(pages, `
+      export const HomePage = () => <main />;
+      export const ContactPage = () => <main />;
+      export const FaqPage = () => <main />;
+      export const Banner = () => <div />;
+    `);
+    writeFileSync(routes, `
+      import { HomePage, ContactPage, FaqPage } from './pages';
+      export const routeComponents = { '/': <HomePage />, '/kontakt': <ContactPage /> };
+      const extra = [{ path: '/faq', element: <FaqPage /> }];
+      export function allRoutes() { return [...Object.entries(routeComponents).map(([path, element]) => ({ path, element })), ...extra]; }
+    `);
+    writeFileSync(app, `
+      import { routeComponents } from './routes';
+      export function App() { return <Routes>{Object.entries(routeComponents).map(([p, e]) => <Route key={p} path={p} element={e} />)}</Routes>; }
+    `);
+    writeFileSync(router, `
+      import { allRoutes } from './routes';
+      const router = createBrowserRouter(allRoutes());
+      export function Root() { return <RouterProvider router={router} />; }
+    `);
+    const graph = analyzeProject(root, [pages, routes, app, router]);
+    const from = name => graph.connections.filter(c => c.from.endsWith('#' + name)).map(c => c.to.split('#')[1] + ' ' + (c.route ?? '-')).sort();
+    assert.deepEqual(from('App'), ['ContactPage /kontakt', 'HomePage /'], 'keyed map, imported from another file');
+    assert.deepEqual(from('Root'), ['ContactPage /kontakt', 'FaqPage /faq', 'HomePage /'], 'through a router and a helper, transitively');
+    assert(!graph.connections.some(c => c.to.endsWith('#Banner')), 'unrendered stays unrendered');
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('rescans reuse unchanged files but see every change on disk', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'component-rescan-'));
   try {

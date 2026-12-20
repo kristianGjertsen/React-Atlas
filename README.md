@@ -29,7 +29,7 @@ A component rendered by two or more different parents is marked as **shared**.
 
 ### Component Files
 
-A new **Component Files** section in the Explorer shows your files in the order the app renders them. It starts at `index.html` and the entry module, then follows the components each file renders.
+Click the **React Atlas** icon in the Activity Bar to open **Component Files**, which shows your files in the order the app renders them. It starts at `index.html` and the entry module, then follows the components each file renders.
 
 - Component files and layout files get their own icons, so they stand out from pages and other files.
 - Switch to **Manual** order in the section's title bar and drag files and folders where you want them. **Alt+↑/↓** moves the selected item. Your order is saved per workspace. Files are never moved or renamed.
@@ -53,6 +53,7 @@ Open a `.tsx` or `.jsx` file and click the **Live Preview** icon in the editor t
 - If a prop has a fixed set of values, such as `variant: 'primary' | 'secondary'`, **Variants** shows them all side by side.
 - **Smart Follow** keeps the preview on the component you are working inside. **Page** shows the whole page with your component outlined. **Locked** keeps the preview where it is.
 - Hold **Option** (Alt on Windows and Linux) and click in the preview to open a component's source. Add **Shift** to open the exact JSX line.
+- See how it looks on other screens: **Panel** renders at the width of the panel, **Desktop** as on a 1280 px wide screen and **Mobile** as on a 390 px wide phone, so breakpoints and media queries apply. It only zooms out when the component does not fit: a full-width header shrinks to fit the panel, while a button stays at full size.
 - Place the preview in the bottom panel, as an editor tab or in its own window, for example on a second screen.
 
 #### Starting Live Preview

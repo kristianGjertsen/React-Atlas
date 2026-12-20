@@ -67,6 +67,8 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
   /** Icons per workspace, from the last finished analysis. */
   private readonly icons = new Map<string, FileIcons>();
   view?: vscode.TreeView<FileNode>;
+  /** The top level has been listed: before that, VS Code cannot reveal a node in the tree. */
+  loaded = false;
 
   constructor(private readonly state: vscode.Memento, private readonly extensionUri: vscode.Uri) {}
 
@@ -158,8 +160,9 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
   async getChildren(node?: FileNode): Promise<FileNode[]> {
     const folders = vscode.workspace.workspaceFolders ?? [];
     if (!node) {
-      if (folders.length === 1) return this.children(folders[0].uri, folders[0], undefined);
-      return folders.map(folder => this.node(folder.uri, true, folder, undefined, true));
+      const top = folders.length === 1 ? await this.children(folders[0].uri, folders[0], undefined) : folders.map(folder => this.node(folder.uri, true, folder, undefined, true));
+      this.loaded = true;
+      return top;
     }
     return node.folder ? this.children(node.uri, node.workspace, node) : [];
   }
@@ -308,6 +311,7 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
   const view = vscode.window.createTreeView(VIEW, { treeDataProvider: provider, dragAndDropController: provider, canSelectMany: true, showCollapseAll: true });
   provider.view = view;
   provider.describe();
+
   void vscode.commands.executeCommand('setContext', 'reactAtlas.files.mode', provider.mode);
 
   const selected = (node?: FileNode) => node ?? view.selection[0];
@@ -322,7 +326,8 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
   };
   let structure: ReturnType<typeof setTimeout> | undefined;
   const structureChanged = (uri: vscode.Uri) => {
-    if (/[\\/]\.git([\\/]|$)/.test(uri.fsPath)) return;
+    // Git and package managers, and tools such as Vite writing caches in node_modules, change no file you work on.
+    if (/[\\/](\.git|node_modules)([\\/]|$)/.test(uri.fsPath)) return;
     sourceChanged(uri);
     clearTimeout(structure);
     structure = setTimeout(() => provider.refresh(), 300);
@@ -330,7 +335,7 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
   const watcher = vscode.workspace.createFileSystemWatcher('**/*');
 
   const reveal = async (editor: vscode.TextEditor | undefined) => {
-    if (!editor || !view.visible || vscode.workspace.getConfiguration('explorer').get('autoReveal') === false) return;
+    if (!editor || !view.visible || !provider.loaded || vscode.workspace.getConfiguration('explorer').get('autoReveal') === false) return;
     const node = await provider.nodeFor(editor.document.uri);
     if (node) try { await view.reveal(node, { select: true, focus: false, expand: false }); } catch {}
   };
@@ -345,6 +350,8 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
     view.onDidChangeVisibility(event => { if (event.visible) void reveal(vscode.window.activeTextEditor); }),
     { dispose() { for (const timer of timers.values()) clearTimeout(timer); timers = new Map(); clearTimeout(structure); } },
     vscode.commands.registerCommand('reactAtlas.files.open', (uri: vscode.Uri) => openReplacing(uri, { preserveFocus: true })),
+    // Opening a view also shows it when it was hidden or moved.
+    vscode.commands.registerCommand('reactAtlas.showComponentFiles', () => vscode.commands.executeCommand(VIEW + '.focus')),
     vscode.commands.registerCommand('reactAtlas.files.sortFlow', () => provider.setMode('flow')),
     vscode.commands.registerCommand('reactAtlas.files.sortManual', () => provider.setMode('manual')),
     vscode.commands.registerCommand('reactAtlas.files.refresh', () => {

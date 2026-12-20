@@ -37,13 +37,15 @@ export function classify(graph: ComponentGraph): Map<string, Info> {
   }
   const root = graph.roots.find(id => (children.get(id)?.size ?? 0) > 0) ?? graph.roots[0];
   const kinds = new Map<string, { kind: Kind; reason: string }>();
+  // Routes declared in code (React Router and similar) mean folders are not file-system routes.
+  const codeRoutes = routes.size > 0;
 
   // Pages first: layouts are recognized partly by being shared between pages.
   for (const c of graph.components) {
     if (c.id === root) { kinds.set(c.id, { kind: 'root', reason: 'Application root' }); continue; }
     if (routes.has(c.id)) kinds.set(c.id, { kind: 'page', reason: `Route element${routes.get(c.id) ? ' for ' + routes.get(c.id) : ''}` });
     // File-system routes are never rendered by another component; a folder name alone is not enough.
-    else if (nextPage.test(c.file) && !parents.get(c.id)?.size) kinds.set(c.id, { kind: 'page', reason: 'File-system route' });
+    else if (!codeRoutes && nextPage.test(c.file) && !parents.get(c.id)?.size) kinds.set(c.id, { kind: 'page', reason: 'File-system route' });
     else if (/Page$/.test(c.name) && pageFolder.test(c.file)) kinds.set(c.id, { kind: 'page', reason: 'Page name in a pages folder' });
   }
   const isPage = (id: string) => kinds.get(id)?.kind === 'page';

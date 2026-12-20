@@ -57,6 +57,12 @@
         }
       },
       {
+        "command": "reactAtlas.showComponentFiles",
+        "title": "Show Component Files (the Explorer section sorted by component flow)",
+        "category": "React Atlas",
+        "icon": "$(type-hierarchy-sub)"
+      },
+      {
         "command": "reactAtlas.preview",
         "title": "React Atlas: Live Preview (render the component at the cursor on its own)",
         "icon": {
@@ -170,7 +176,8 @@
           "default": 1500,
           "minimum": 20,
           "maximum": 10000,
-          "description": "Maximum number of source files analyzed."
+          "description": "Maximum number of source files analyzed.",
+          "scope": "resource"
         },
         "reactAtlas.livePreview.location": {
           "type": "string",
@@ -344,6 +351,13 @@
       ]
     },
     "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "reactAtlas",
+          "title": "React Atlas",
+          "icon": "icons/activitybar.svg"
+        }
+      ],
       "panel": [
         {
           "id": "reactAtlasPanel",
@@ -353,7 +367,7 @@
       ]
     },
     "views": {
-      "explorer": [
+      "reactAtlas": [
         {
           "id": "reactAtlas.files",
           "name": "Component Files",
