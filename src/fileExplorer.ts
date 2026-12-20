@@ -3,6 +3,8 @@ import * as path from 'node:path';
 import { analyzeProject, compilerOptionsFor } from './analyzer';
 import { findSources, SCAN_EXCLUDE } from './scan';
 import { openReplacing } from './openReplacing';
+import { classify, type Kind } from '../webview/lib/classify';
+import type { ComponentGraph } from './model';
 import {
   entryFiles, excludeMatcher, flowOrder, flowRanks, folderRanks, importGraph, manualOrder, moveNames, shiftName,
   type Entry, type SortMode,
@@ -23,7 +25,29 @@ interface FileNode {
   parent?: FileNode;
   isRoot?: boolean;
 }
-interface Flow { ranks: Map<string, number>; folders: Map<string, number>; signature: string }
+interface Flow { ranks: Map<string, number>; folders: Map<string, number>; signature: string; icons: FileIcons; iconSignature: string }
+
+/** Workspace-relative file -> the icon shown for it. Pages, the app root and non-component files keep the theme icon. */
+type FileIcons = Map<string, 'component' | 'layout'>;
+const KIND_RANK: Record<Kind, number> = { component: 1, wrapper: 1, utility: 1, layout: 2, page: 3, root: 3 };
+
+/** A file defining several components is shown as its most significant one: page or root, then layout, then component. */
+function fileIcons(graph: ComponentGraph): FileIcons {
+  const fileOf = new Map(graph.components.map(c => [c.id, c.file]));
+  const best = new Map<string, Kind>();
+  for (const [id, info] of classify(graph)) {
+    const file = fileOf.get(id);
+    if (!file) continue;
+    const current = best.get(file);
+    if (!current || KIND_RANK[info.kind] > KIND_RANK[current]) best.set(file, info.kind);
+  }
+  const icons: FileIcons = new Map();
+  for (const [file, kind] of best) {
+    if (kind === 'layout') icons.set(file, 'layout');
+    else if (KIND_RANK[kind] === 1) icons.set(file, 'component');
+  }
+  return icons;
+}
 
 const slash = (s: string) => s.split(path.sep).join('/');
 const relativeTo = (workspace: vscode.WorkspaceFolder, uri: vscode.Uri) => slash(path.relative(workspace.uri.fsPath, uri.fsPath));
@@ -40,9 +64,11 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
   private readonly nodes = new Map<string, FileNode>();
   private readonly flows = new Map<string, Promise<Flow>>();
   private readonly shown = new Map<string, string[]>();
+  /** Icons per workspace, from the last finished analysis. */
+  private readonly icons = new Map<string, FileIcons>();
   view?: vscode.TreeView<FileNode>;
 
-  constructor(private readonly state: vscode.Memento) {}
+  constructor(private readonly state: vscode.Memento, private readonly extensionUri: vscode.Uri) {}
 
   get mode(): SortMode { return this.state.get<SortMode>(MODE_KEY) === 'manual' ? 'manual' : 'flow'; }
   private get manual() { return this.state.get<Record<string, string[]>>(ORDER_KEY) ?? {}; }
@@ -61,13 +87,16 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
 
   /** Re-analyzes only when asked; the tree refreshes only if the flow order actually changed. */
   invalidateFlow(workspace: vscode.WorkspaceFolder) {
-    const previous = this.flows.get(keyOf(workspace.uri));
+    const key = keyOf(workspace.uri);
+    const previous = this.flows.get(key);
     if (!previous) return;
-    this.flows.delete(keyOf(workspace.uri));
-    if (this.mode !== 'flow' || !this.view?.visible) return;
+    this.flows.delete(key);
+    if (!this.view?.visible) { this.icons.delete(key); return; }
     void Promise.all([previous.catch(() => undefined), this.flow(workspace)]).then(([before, after]) => {
-      if (before?.signature !== after.signature) this.refresh();
-    });
+      this.icons.set(key, after.icons);
+      const reordered = this.mode === 'flow' && before?.signature !== after.signature;
+      if (reordered || before?.iconSignature !== after.iconSignature) this.refresh();
+    }, () => {});
   }
 
   private flow(workspace: vscode.WorkspaceFolder) {
@@ -83,7 +112,9 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
         const graph = analyzeProject(root, files);
         const imports = importGraph(root, relative, compilerOptionsFor(root));
         const ranks = flowRanks(graph, imports, entryFiles(root, relative, htmlFiles));
-        return { ranks, folders: folderRanks(ranks), signature: [...ranks.keys()].join('\n') };
+        const icons = fileIcons(graph);
+        const iconSignature = [...icons].map(([file, icon]) => file + ':' + icon).sort().join('\n');
+        return { ranks, folders: folderRanks(ranks), signature: [...ranks.keys()].join('\n'), icons, iconSignature };
       })();
       this.flows.set(key, flow);
       flow.catch(() => this.flows.delete(key));
@@ -114,7 +145,11 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
     // which would otherwise come from the active editor instead of the item.
     item.contextValue = node.isRoot ? 'root' : node.folder ? 'folder' : SOURCE.test(node.uri.fsPath) ? 'file.source' : 'file';
     item.tooltip = node.isRoot ? node.workspace.uri.fsPath : relativeTo(node.workspace, node.uri);
-    if (!node.folder) item.command = { command: 'componentExplorer.files.open', title: 'Open', arguments: [node.uri] };
+    if (!node.folder) {
+      item.command = { command: 'componentExplorer.files.open', title: 'Open', arguments: [node.uri] };
+      const icon = this.icons.get(keyOf(node.workspace.uri))?.get(relativeTo(node.workspace, node.uri));
+      if (icon) item.iconPath = vscode.Uri.joinPath(this.extensionUri, 'icons', icon + '.svg');
+    }
     return item;
   }
 
@@ -138,14 +173,23 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
       .filter(([name]) => !excluded(parentRelative ? parentRelative + '/' + name : name))
       .map(([name, type]) => ({ name, folder: (type & vscode.FileType.Directory) !== 0 }));
     let ordered: Entry[];
+    const workspaceKey = keyOf(workspace.uri);
     if (this.mode === 'flow') {
       try {
         const flow = await this.flow(workspace);
+        this.icons.set(workspaceKey, flow.icons);
         ordered = flowOrder(entries, parentRelative, flow.ranks, flow.folders);
       } catch {
         ordered = manualOrder(entries, undefined);
       }
-    } else ordered = manualOrder(entries, this.manual[keyOf(uri)]);
+    } else {
+      ordered = manualOrder(entries, this.manual[keyOf(uri)]);
+      // Manual order needs no analysis, so the list is shown at once and the icons follow when it finishes.
+      if (!this.icons.has(workspaceKey)) {
+        this.icons.set(workspaceKey, new Map());
+        void this.flow(workspace).then(flow => { this.icons.set(workspaceKey, flow.icons); this.refresh(); }, () => {});
+      }
+    }
     this.shown.set(keyOf(uri), ordered.map(e => e.name));
     return ordered.map(e => this.node(vscode.Uri.joinPath(uri, e.name), e.folder, workspace, parent));
   }
@@ -260,7 +304,7 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
 }
 
 export function registerFileExplorer(context: vscode.ExtensionContext) {
-  const provider = new FileOrderProvider(context.workspaceState);
+  const provider = new FileOrderProvider(context.workspaceState, context.extensionUri);
   const view = vscode.window.createTreeView(VIEW, { treeDataProvider: provider, dragAndDropController: provider, canSelectMany: true, showCollapseAll: true });
   provider.view = view;
   provider.describe();

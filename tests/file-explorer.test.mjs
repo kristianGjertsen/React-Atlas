@@ -58,7 +58,7 @@ function activate(root, memento) {
   const fake = fakeVscode(root);
   const module = { exports: {} };
   new Function('module', 'exports', 'require', bundle.outputFiles[0].text)(module, module.exports, name => name === 'vscode' ? fake.api : require(name));
-  module.exports.registerFileExplorer({ subscriptions: [], workspaceState: memento });
+  module.exports.registerFileExplorer({ subscriptions: [], workspaceState: memento, extensionUri: fake.uri('/extension') });
   return fake;
 }
 const memento = () => { const data = new Map(); return { get: key => data.get(key), update: async (key, value) => { data.set(key, value); } }; };
@@ -90,6 +90,11 @@ test('Component Files: flow order, drag-and-drop to Manual, persistence and rena
     assert.equal(item.contextValue, 'file.source');
     assert.equal(provider.getTreeItem(top.find(n => label(n) === 'README.md')).contextValue, 'file');
     assert.equal(provider.getTreeItem(top[0]).contextValue, 'folder');
+    // Component files get the component icon; the app root, folders and other files keep the theme icon.
+    assert.equal(item.iconPath.fsPath, path.join('/extension', 'icons', 'component.svg'));
+    assert.equal(provider.getTreeItem(src.find(n => label(n) === 'App.tsx')).iconPath, undefined);
+    assert.equal(provider.getTreeItem(top.find(n => label(n) === 'README.md')).iconPath, undefined);
+    assert.equal(provider.getTreeItem(top[0]).iconPath, undefined);
 
     // Drag Footer onto Header: switches to Manual and keeps the rest of the flow order.
     const data = new Map();
