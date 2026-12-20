@@ -6,9 +6,10 @@ import { componentAt, previewServer, sourceLocation } from './previewTarget';
 import { openReplacing } from './openReplacing';
 import { descendantsOf, isFollowMode, pageOf, routeOf, shouldSwitch, type FollowMode } from './previewFollow';
 import { createGraphStore, type GraphStore } from './graphStore';
+import type { DevServers } from './devServer';
 
-const VIEW = 'componentExplorer.previewView';
-const WINDOW = 'componentExplorer.previewWindow';
+const VIEW = 'reactAtlas.previewView';
+const WINDOW = 'reactAtlas.previewWindow';
 type Location = 'panel' | 'editor' | 'window';
 
 /** A preview surface: the panel view (default) or an editor tab that can float in its own window. */
@@ -29,13 +30,13 @@ interface Target {
 /** Source identity in the component graph: workspace-relative file and component name. */
 const graphId = (target: Target) => path.relative(target.folder.uri.fsPath, target.file).split(path.sep).join('/') + '#' + target.name;
 const sameSource = (a?: Target, b?: Target) => !!a && !!b && a.file === b.file && a.name === b.name;
-const FOLLOW_KEY = 'componentExplorer.livePreview.follow';
+const FOLLOW_KEY = 'reactAtlas.livePreview.follow';
 
 async function serverAt(root: string) {
-  try { return previewServer(JSON.parse(await readFile(path.join(root, 'node_modules/.cache/component-explorer/server.json'), 'utf8')), root); } catch { return; }
+  try { return previewServer(JSON.parse(await readFile(path.join(root, 'node_modules/.cache/react-atlas/server.json'), 'utf8')), root); } catch { return; }
 }
 
-export function registerLivePreview(context: vscode.ExtensionContext, graphs: GraphStore = createGraphStore(context)) {
+export function registerLivePreview(context: vscode.ExtensionContext, graphs: GraphStore = createGraphStore(context), devServers?: DevServers) {
   let view: vscode.WebviewView | undefined;
   let floating: vscode.WebviewPanel | undefined;
   let editor: vscode.TextEditor | undefined;
@@ -69,7 +70,7 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
   /** Only one surface renders the app at a time; the panel shows a placeholder while the preview floats. */
   const active = () => floatingHost() ?? viewHost();
 
-  /** The nearest folder above `file` whose Vite server runs the Component Explorer plugin. */
+  /** The nearest folder above `file` whose Vite server runs the React Atlas plugin. */
   async function viteRoot(file: string, folder: vscode.WorkspaceFolder) {
     let root = path.dirname(file);
     while (root === folder.uri.fsPath || root.startsWith(folder.uri.fsPath + path.sep)) {
@@ -143,9 +144,8 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     forced = false;
     if (!current) {
       posted = '';
-      void host.webview.postMessage({ type: 'status', message: cursor.server
-        ? 'Place the cursor in a named React component.'
-        : 'Start this project’s Vite server with the Component Explorer runtime plugin. Preview connects automatically.' });
+      if (cursor.server) void host.webview.postMessage({ type: 'status', message: 'Place the cursor in a named React component.' });
+      else await noServer(host, request, editor?.document.uri.fsPath);
       return;
     }
     const shown = current;
@@ -153,10 +153,10 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     if (request !== revision || active()?.webview !== host.webview) return;
     if (!url) {
       posted = '';
-      void host.webview.postMessage({ type: 'status', message: 'Start this project’s Vite server with the Component Explorer runtime plugin. Preview connects automatically.' });
+      await noServer(host, request, shown.file);
       return;
     }
-    const isolatedUrl = new URL('__component_explorer_preview__/', url);
+    const isolatedUrl = new URL('__react_atlas_preview__/', url);
     isolatedUrl.searchParams.set('target', shown.id);
     // A route element renders at its route, so route parameters such as :companyId have a value.
     const graph = await graphFor(shown.folder);
@@ -172,6 +172,15 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
         page: follow === 'page' ? (pageless ? 'none' : 'page') : undefined,
         editing: outline && { id: outline.id, name: outline.name, file: path.basename(outline.file) } });
     }
+  }
+
+  /** No dev server with the plugin: says so, with a button that starts one. */
+  async function noServer(host: Host, request: number, file: string | undefined) {
+    const status = devServers
+      ? await devServers.status(file)
+      : { message: 'Start this project’s Vite server with the React Atlas plugin. Preview connects automatically.' };
+    if (request !== revision || active()?.webview !== host.webview) return;
+    void host.webview.postMessage({ type: 'status', ...status });
   }
 
   function schedule(next?: vscode.TextEditor) {
@@ -208,6 +217,7 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     const type = (message as { type?: unknown } | undefined)?.type;
     if (type === 'attach') { void moveToPanel(); return; }
     if (type === 'openSource') { void openSource((message as { url?: unknown }).url); return; }
+    if (type === 'statusAction') { const { kind, config } = message as { kind?: unknown; config?: unknown }; void devServers?.act(kind, config); return; }
     if (type === 'follow') { const mode = (message as { mode?: unknown }).mode; if (isFollowMode(mode)) void setFollow(mode); return; }
     if (type !== 'ready' && type !== 'retry') return;
     sendFollow(webview);
@@ -262,7 +272,7 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
   async function showSurface() {
     const existing = active();
     if (existing) { existing.reveal(); restart(); return; }
-    const location = vscode.workspace.getConfiguration('componentExplorer').get<Location>('livePreview.location', 'panel');
+    const location = vscode.workspace.getConfiguration('reactAtlas').get<Location>('livePreview.location', 'panel');
     if (location === 'panel') await vscode.commands.executeCommand(VIEW + '.focus');
     else await openFloating(location);
     restart();
@@ -305,16 +315,16 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     vscode.window.onDidChangeActiveTextEditor(next => schedule(next)),
     vscode.window.onDidChangeTextEditorSelection(event => schedule(event.textEditor)),
     vscode.workspace.onDidSaveTextDocument(document => { if (document === editor?.document) schedule(); }),
-    vscode.commands.registerCommand('componentExplorer.preview', async () => {
+    vscode.commands.registerCommand('reactAtlas.preview', async () => {
       if (!vscode.workspace.isTrusted) { void vscode.window.showWarningMessage('Trust this workspace to enable component previews.'); return; }
       const activeEditor = vscode.window.activeTextEditor;
       if (activeEditor && ['typescriptreact', 'javascriptreact'].includes(activeEditor.document.languageId)) editor = activeEditor;
       forced = true;
       await showSurface();
     }),
-    vscode.commands.registerCommand('componentExplorer.previewInWindow', () => openFloating('window')),
-    vscode.commands.registerCommand('componentExplorer.previewInEditor', () => openFloating('editor')),
-    vscode.commands.registerCommand('componentExplorer.previewToPanel', moveToPanel),
+    vscode.commands.registerCommand('reactAtlas.previewInWindow', () => openFloating('window')),
+    vscode.commands.registerCommand('reactAtlas.previewInEditor', () => openFloating('editor')),
+    vscode.commands.registerCommand('reactAtlas.previewToPanel', moveToPanel),
     { dispose() { clearTimeout(timer); clearInterval(poll); floating?.dispose(); } },
   );
   return { previewComponent };

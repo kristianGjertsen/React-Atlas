@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 /** Only called by the serve-only plugin; no ports or project paths are hardcoded. */
 export function registerPreviewServer(server, root) {
   if (!root || !server.httpServer) return;
-  const file = path.join(root, 'node_modules/.cache/component-explorer/server.json');
+  const file = path.join(root, 'node_modules/.cache/react-atlas/server.json');
   const token = randomUUID();
   function publish() {
     const address = server.httpServer.address();

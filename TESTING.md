@@ -8,7 +8,7 @@ Current navigation redesign:
 
 Desktop acceptance checks:
 
-1. Reload Extension Development Host and open Component Explorer.
+1. Reload Extension Development Host and open React Atlas.
 2. Choose a page or entry component; search for a component outside the initial list.
 3. Expand and collapse branches. Repeated references under one parent should have one node with a count.
 4. Click a node: the detail panel changes and no editor opens. Verify keyboard access to selection and branch buttons.

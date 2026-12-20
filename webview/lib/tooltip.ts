@@ -5,7 +5,7 @@
  */
 export function installTooltips() {
   const tip = document.createElement('div');
-  tip.className = 'ce-tooltip';
+  tip.className = 'ra-tooltip';
   tip.setAttribute('role', 'tooltip');
   tip.hidden = true;
   document.body.append(tip);
@@ -14,9 +14,9 @@ export function installTooltips() {
 
   function hide() {
     clearTimeout(timer);
-    if (target && target.dataset.ceTitle !== undefined) {
-      if (!target.hasAttribute('title')) target.setAttribute('title', target.dataset.ceTitle);
-      delete target.dataset.ceTitle;
+    if (target && target.dataset.raTitle !== undefined) {
+      if (!target.hasAttribute('title')) target.setAttribute('title', target.dataset.raTitle);
+      delete target.dataset.raTitle;
     }
     target = null;
     tip.hidden = true;
@@ -35,14 +35,14 @@ export function installTooltips() {
   function begin(element: HTMLElement | null, delay: number) {
     if (element === target) return;
     hide();
-    const text = element?.getAttribute('title') ?? element?.dataset.ceTitle;
+    const text = element?.getAttribute('title') ?? element?.dataset.raTitle;
     if (!element || !text) return;
     target = element;
-    element.dataset.ceTitle = text;
+    element.dataset.raTitle = text;
     element.removeAttribute('title');
     timer = setTimeout(() => { if (target === element) show(element, text); }, delay);
   }
-  const titled = (node: EventTarget | null) => (node instanceof Element ? node.closest<HTMLElement>('[title],[data-ce-title]') : null);
+  const titled = (node: EventTarget | null) => (node instanceof Element ? node.closest<HTMLElement>('[title],[data-ra-title]') : null);
 
   document.addEventListener('pointerover', event => begin(titled(event.target), 400));
   document.addEventListener('pointerout', event => { if (target && !target.contains(event.relatedTarget as Node | null)) hide(); });

@@ -23,7 +23,7 @@ test('only an explicit verified source request opens an editor, in the active gr
   const workspace = { uri: uri('/workspace') };
   const api = {
     ViewColumn: { Active: -1 },
-    commands: { registerCommand: (name, handler) => { if (name === 'componentExplorer.open') openMap = handler; return disposable; } },
+    commands: { registerCommand: (name, handler) => { if (name === 'reactAtlas.open') openMap = handler; return disposable; } },
     Uri: { file: uri, joinPath: (base, ...parts) => uri([base.fsPath, ...parts].join('/')) },
     RelativePattern: class {},
     EventEmitter: class { constructor() { this.event = () => ({ dispose() {} }); } fire() {} dispose() {} },
@@ -36,7 +36,7 @@ test('only an explicit verified source request opens an editor, in the active gr
       findFiles: async () => [uri('/workspace/src/Card.tsx')],
       openTextDocument: async file => ({ uri: file }),
       onDidSaveTextDocument: () => disposable,
-      onDidChangeConfiguration: () => disposable, onDidGrantWorkspaceTrust: () => disposable,
+      onDidChangeConfiguration: () => disposable, onDidGrantWorkspaceTrust: () => disposable, onDidChangeWorkspaceFolders: () => disposable,
       createFileSystemWatcher: () => ({ ...disposable, onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable }),
     },
     window: {
@@ -49,12 +49,12 @@ test('only an explicit verified source request opens an editor, in the active gr
         } };
       },
       showTextDocument: async (document, options) => opened.push({ document, options }),
-      registerWebviewViewProvider: () => disposable, onDidChangeActiveTextEditor: () => disposable, onDidChangeTextEditorSelection: () => disposable,
+      registerWebviewViewProvider: () => disposable, onDidChangeActiveTextEditor: () => disposable, onDidCloseTerminal: () => disposable, onDidChangeTextEditorSelection: () => disposable,
     },
   };
   const module = { exports: {} };
   vm.runInNewContext(result.outputFiles[0].text, { module, exports: module.exports, require: name => name === 'vscode' ? api : require(name), setTimeout, clearTimeout, setInterval, clearInterval });
-  module.exports.activate({ subscriptions: [], extensionUri: uri('/extension'), globalState: { get() {}, async update() {} } });
+  module.exports.activate({ subscriptions: [], extensionUri: uri('/extension'), globalState: { get() {}, async update() {} }, workspaceState: { get: (_key, fallback) => fallback, async update() {} } });
   await openMap();
   await receive({ type: 'ready' });
   assert.equal(opened.length, 0);

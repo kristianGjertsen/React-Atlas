@@ -1,11 +1,32 @@
 {
-  "name": "component-explorer-map",
-  "displayName": "Component Explorer Map",
+  "name": "react-atlas",
+  "displayName": "React Atlas",
   "description": "Navigate React pages and component trees, order files by component flow, and preview components in isolation.",
   "version": "0.1.0",
-  "private": true,
-  "publisher": "local-dev",
+  "publisher": "KristianGjertsen",
   "license": "MIT",
+  "icon": "icons/marketplace.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kristianGjertsen/React-Atlas.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kristianGjertsen/React-Atlas/issues"
+  },
+  "homepage": "https://github.com/kristianGjertsen/React-Atlas#readme",
+  "keywords": [
+    "react",
+    "components",
+    "component tree",
+    "graph",
+    "live preview",
+    "vite",
+    "navigation"
+  ],
+  "galleryBanner": {
+    "color": "#151D24",
+    "theme": "dark"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -15,11 +36,11 @@
   ],
   "main": "./dist/extension.cjs",
   "activationEvents": [
-    "onCommand:componentExplorer.open",
-    "onCommand:componentExplorer.preview",
-    "onView:componentExplorer.files",
-    "onView:componentExplorer.previewView",
-    "onCommand:componentExplorer.revealInMap",
+    "onCommand:reactAtlas.open",
+    "onCommand:reactAtlas.preview",
+    "onView:reactAtlas.files",
+    "onView:reactAtlas.previewView",
+    "onCommand:reactAtlas.revealInMap",
     "onLanguage:typescriptreact",
     "onLanguage:javascriptreact",
     "onLanguage:typescript",
@@ -28,125 +49,130 @@
   "contributes": {
     "commands": [
       {
-        "command": "componentExplorer.open",
-        "title": "Component Explorer: Open Component Graph (how your components render each other)",
+        "command": "reactAtlas.open",
+        "title": "React Atlas: Open Component Graph (how your components render each other)",
         "icon": {
           "light": "icons/graph-light.svg",
           "dark": "icons/graph.svg"
         }
       },
       {
-        "command": "componentExplorer.preview",
-        "title": "Component Explorer: Live Preview (render the component at the cursor on its own)",
+        "command": "reactAtlas.preview",
+        "title": "React Atlas: Live Preview (render the component at the cursor on its own)",
         "icon": {
           "light": "icons/preview-light.svg",
           "dark": "icons/preview.svg"
         }
       },
       {
-        "command": "componentExplorer.files.sortFlow",
+        "command": "reactAtlas.files.sortFlow",
         "title": "Sort by Component Flow (the order the app renders files)",
         "category": "Component Files",
         "icon": "$(type-hierarchy-sub)"
       },
       {
-        "command": "componentExplorer.files.sortManual",
+        "command": "reactAtlas.files.sortManual",
         "title": "Sort Manually (drag files and folders into your own order)",
         "category": "Component Files",
         "icon": "$(list-ordered)"
       },
       {
-        "command": "componentExplorer.files.refresh",
+        "command": "reactAtlas.files.refresh",
         "title": "Refresh (read files and imports again)",
         "category": "Component Files",
         "icon": "$(refresh)"
       },
       {
-        "command": "componentExplorer.files.moveUp",
+        "command": "reactAtlas.files.moveUp",
         "title": "Move Up",
         "category": "Component Files",
         "icon": "$(arrow-up)"
       },
       {
-        "command": "componentExplorer.files.moveDown",
+        "command": "reactAtlas.files.moveDown",
         "title": "Move Down",
         "category": "Component Files",
         "icon": "$(arrow-down)"
       },
       {
-        "command": "componentExplorer.files.resetFolder",
+        "command": "reactAtlas.files.resetFolder",
         "title": "Reset Order in Folder",
         "category": "Component Files"
       },
       {
-        "command": "componentExplorer.files.resetAll",
+        "command": "reactAtlas.files.resetAll",
         "title": "Reset Manual Order (back to Component Flow everywhere)",
         "category": "Component Files"
       },
       {
-        "command": "componentExplorer.files.openToSide",
+        "command": "reactAtlas.files.openToSide",
         "title": "Open to the Side",
         "category": "Component Files"
       },
       {
-        "command": "componentExplorer.files.revealInExplorer",
+        "command": "reactAtlas.files.revealInExplorer",
         "title": "Reveal in Explorer View",
         "category": "Component Files"
       },
       {
-        "command": "componentExplorer.files.copyRelativePath",
+        "command": "reactAtlas.files.copyRelativePath",
         "title": "Copy Relative Path",
         "category": "Component Files"
       },
       {
-        "command": "componentExplorer.previewInWindow",
+        "command": "reactAtlas.previewInWindow",
         "title": "Live Preview: Open in New Window (for example on another screen)",
-        "category": "Component Explorer",
+        "category": "React Atlas",
         "icon": "$(link-external)"
       },
       {
-        "command": "componentExplorer.previewInEditor",
+        "command": "reactAtlas.previewInEditor",
         "title": "Live Preview: Open as Editor Tab (next to your code)",
-        "category": "Component Explorer",
+        "category": "React Atlas",
         "icon": "$(split-horizontal)"
       },
       {
-        "command": "componentExplorer.previewToPanel",
+        "command": "reactAtlas.previewToPanel",
         "title": "Live Preview: Move Back to Panel",
-        "category": "Component Explorer",
+        "category": "React Atlas",
         "icon": "$(layout-panel)"
       },
       {
-        "command": "componentExplorer.revealInMap",
-        "title": "Reveal in Component Explorer",
-        "category": "Component Explorer",
+        "command": "reactAtlas.revealInMap",
+        "title": "Reveal in React Atlas",
+        "category": "React Atlas",
         "icon": {
           "light": "icons/graph-light.svg",
           "dark": "icons/graph.svg"
         }
       },
       {
-        "command": "componentExplorer.showUsages",
+        "command": "reactAtlas.showUsages",
         "title": "Show Component Usages (files that render this component)",
-        "category": "Component Explorer"
+        "category": "React Atlas"
       },
       {
-        "command": "componentExplorer.previewComponent",
+        "command": "reactAtlas.previewComponent",
         "title": "Live Preview: Preview Component",
-        "category": "Component Explorer"
+        "category": "React Atlas"
+      },
+      {
+        "command": "reactAtlas.startDevServer",
+        "title": "Start Dev Server with Live Preview (your Vite dev server, no files change)",
+        "category": "React Atlas"
       }
     ],
     "configuration": {
-      "title": "Component Explorer",
+      "title": "React Atlas",
       "properties": {
-        "componentExplorer.maxFiles": {
+        "reactAtlas.maxFiles": {
           "type": "number",
           "default": 1500,
           "minimum": 20,
           "maximum": 10000,
           "description": "Maximum number of source files analyzed."
         },
-        "componentExplorer.livePreview.location": {
+        "reactAtlas.livePreview.location": {
           "type": "string",
           "enum": [
             "panel",
@@ -161,7 +187,7 @@
           ],
           "description": "Where Live Preview opens. You can always move it later with the buttons in its title bar."
         },
-        "componentExplorer.codeLens.enabled": {
+        "reactAtlas.codeLens.enabled": {
           "type": "boolean",
           "default": true,
           "description": "Show \"8 usages · 3 pages | Open in Graph | Live Preview\" above each React component definition."
@@ -171,147 +197,147 @@
     "menus": {
       "editor/title": [
         {
-          "command": "componentExplorer.open",
+          "command": "reactAtlas.open",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.preview",
+          "command": "reactAtlas.preview",
           "when": "resourceLangId == typescriptreact || resourceLangId == javascriptreact",
           "group": "navigation@2"
         },
         {
-          "command": "componentExplorer.previewToPanel",
-          "when": "activeWebviewPanelId == 'componentExplorer.previewWindow'",
+          "command": "reactAtlas.previewToPanel",
+          "when": "activeWebviewPanelId == 'reactAtlas.previewWindow'",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.previewInWindow",
-          "when": "activeWebviewPanelId == 'componentExplorer.previewWindow' && !isAuxiliaryWindowFocusedContext",
+          "command": "reactAtlas.previewInWindow",
+          "when": "activeWebviewPanelId == 'reactAtlas.previewWindow' && !isAuxiliaryWindowFocusedContext",
           "group": "navigation@2"
         }
       ],
       "view/title": [
         {
-          "command": "componentExplorer.files.sortManual",
-          "when": "view == componentExplorer.files && componentExplorer.files.mode != manual",
+          "command": "reactAtlas.files.sortManual",
+          "when": "view == reactAtlas.files && reactAtlas.files.mode != manual",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.files.sortFlow",
-          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "command": "reactAtlas.files.sortFlow",
+          "when": "view == reactAtlas.files && reactAtlas.files.mode == manual",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.files.refresh",
-          "when": "view == componentExplorer.files",
+          "command": "reactAtlas.files.refresh",
+          "when": "view == reactAtlas.files",
           "group": "navigation@2"
         },
         {
-          "command": "componentExplorer.files.resetAll",
-          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "command": "reactAtlas.files.resetAll",
+          "when": "view == reactAtlas.files && reactAtlas.files.mode == manual",
           "group": "2_reset"
         },
         {
-          "command": "componentExplorer.previewInWindow",
-          "when": "view == componentExplorer.previewView",
+          "command": "reactAtlas.previewInWindow",
+          "when": "view == reactAtlas.previewView",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.previewInEditor",
-          "when": "view == componentExplorer.previewView",
+          "command": "reactAtlas.previewInEditor",
+          "when": "view == reactAtlas.previewView",
           "group": "navigation@2"
         }
       ],
       "view/item/context": [
         {
-          "command": "componentExplorer.revealInMap",
-          "when": "view == componentExplorer.files && viewItem == file.source",
+          "command": "reactAtlas.revealInMap",
+          "when": "view == reactAtlas.files && viewItem == file.source",
           "group": "inline"
         },
         {
-          "command": "componentExplorer.revealInMap",
-          "when": "view == componentExplorer.files && viewItem == file.source",
+          "command": "reactAtlas.revealInMap",
+          "when": "view == reactAtlas.files && viewItem == file.source",
           "group": "navigation@0"
         },
         {
-          "command": "componentExplorer.files.openToSide",
-          "when": "view == componentExplorer.files && viewItem =~ /^file/",
+          "command": "reactAtlas.files.openToSide",
+          "when": "view == reactAtlas.files && viewItem =~ /^file/",
           "group": "navigation@1"
         },
         {
-          "command": "componentExplorer.files.revealInExplorer",
-          "when": "view == componentExplorer.files",
+          "command": "reactAtlas.files.revealInExplorer",
+          "when": "view == reactAtlas.files",
           "group": "navigation@2"
         },
         {
-          "command": "componentExplorer.files.moveUp",
-          "when": "view == componentExplorer.files && viewItem =~ /^(file|file\\.source|folder)$/",
+          "command": "reactAtlas.files.moveUp",
+          "when": "view == reactAtlas.files && viewItem =~ /^(file|file\\.source|folder)$/",
           "group": "5_order@1"
         },
         {
-          "command": "componentExplorer.files.moveDown",
-          "when": "view == componentExplorer.files && viewItem =~ /^(file|file\\.source|folder)$/",
+          "command": "reactAtlas.files.moveDown",
+          "when": "view == reactAtlas.files && viewItem =~ /^(file|file\\.source|folder)$/",
           "group": "5_order@2"
         },
         {
-          "command": "componentExplorer.files.resetFolder",
-          "when": "view == componentExplorer.files && componentExplorer.files.mode == manual",
+          "command": "reactAtlas.files.resetFolder",
+          "when": "view == reactAtlas.files && reactAtlas.files.mode == manual",
           "group": "5_order@3"
         },
         {
-          "command": "componentExplorer.files.copyRelativePath",
-          "when": "view == componentExplorer.files",
+          "command": "reactAtlas.files.copyRelativePath",
+          "when": "view == reactAtlas.files",
           "group": "6_copypath@1"
         }
       ],
       "commandPalette": [
         {
-          "command": "componentExplorer.files.moveUp",
+          "command": "reactAtlas.files.moveUp",
           "when": "false"
         },
         {
-          "command": "componentExplorer.files.moveDown",
+          "command": "reactAtlas.files.moveDown",
           "when": "false"
         },
         {
-          "command": "componentExplorer.files.resetFolder",
+          "command": "reactAtlas.files.resetFolder",
           "when": "false"
         },
         {
-          "command": "componentExplorer.files.openToSide",
+          "command": "reactAtlas.files.openToSide",
           "when": "false"
         },
         {
-          "command": "componentExplorer.files.revealInExplorer",
+          "command": "reactAtlas.files.revealInExplorer",
           "when": "false"
         },
         {
-          "command": "componentExplorer.files.copyRelativePath",
+          "command": "reactAtlas.files.copyRelativePath",
           "when": "false"
         },
         {
-          "command": "componentExplorer.revealInMap",
+          "command": "reactAtlas.revealInMap",
           "when": "editorLangId =~ /^(typescript|javascript)(react)?$/"
         },
         {
-          "command": "componentExplorer.showUsages",
+          "command": "reactAtlas.showUsages",
           "when": "false"
         },
         {
-          "command": "componentExplorer.previewComponent",
+          "command": "reactAtlas.previewComponent",
           "when": "false"
         }
       ],
       "explorer/context": [
         {
-          "command": "componentExplorer.revealInMap",
+          "command": "reactAtlas.revealInMap",
           "when": "!explorerResourceIsFolder && resourceExtname =~ /^\\.(tsx|jsx|ts|js|mts|mjs)$/",
           "group": "navigation@20"
         }
       ],
       "editor/title/context": [
         {
-          "command": "componentExplorer.revealInMap",
+          "command": "reactAtlas.revealInMap",
           "when": "resourceExtname =~ /^\\.(tsx|jsx|ts|js|mts|mjs)$/",
           "group": "1_cutcopypaste@90"
         }
@@ -320,7 +346,7 @@
     "viewsContainers": {
       "panel": [
         {
-          "id": "componentExplorerPanel",
+          "id": "reactAtlasPanel",
           "title": "Component Preview",
           "icon": "$(eye)"
         }
@@ -329,37 +355,37 @@
     "views": {
       "explorer": [
         {
-          "id": "componentExplorer.files",
+          "id": "reactAtlas.files",
           "name": "Component Files",
           "icon": "$(type-hierarchy-sub)",
           "contextualTitle": "Component Files"
         }
       ],
-      "componentExplorerPanel": [
+      "reactAtlasPanel": [
         {
           "type": "webview",
-          "id": "componentExplorer.previewView",
+          "id": "reactAtlas.previewView",
           "name": "Live Preview"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "componentExplorer.files",
+        "view": "reactAtlas.files",
         "contents": "Open a folder to see its files ordered by React component flow.\n[Open Folder](command:vscode.openFolder)",
         "when": "workbenchState == empty"
       }
     ],
     "keybindings": [
       {
-        "command": "componentExplorer.files.moveUp",
+        "command": "reactAtlas.files.moveUp",
         "key": "alt+up",
-        "when": "focusedView == componentExplorer.files"
+        "when": "focusedView == reactAtlas.files"
       },
       {
-        "command": "componentExplorer.files.moveDown",
+        "command": "reactAtlas.files.moveDown",
         "key": "alt+down",
-        "when": "focusedView == componentExplorer.files"
+        "when": "focusedView == reactAtlas.files"
       }
     ]
   },

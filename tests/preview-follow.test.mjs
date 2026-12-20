@@ -70,8 +70,8 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
     'src/theme.tsx': "import { createContext } from 'react';\nexport const ThemeContext = createContext(null);\nexport function useTheme() { return null; }\n",
   };
   for (const [file, text] of Object.entries(sources)) { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), text); }
-  mkdirSync(path.join(root, 'node_modules/.cache/component-explorer'), { recursive: true });
-  writeFileSync(path.join(root, 'node_modules/.cache/component-explorer/server.json'), JSON.stringify({ root, url: 'http://localhost:5199/' }));
+  mkdirSync(path.join(root, 'node_modules/.cache/react-atlas'), { recursive: true });
+  writeFileSync(path.join(root, 'node_modules/.cache/react-atlas/server.json'), JSON.stringify({ root, url: 'http://localhost:5199/' }));
 
   const disposable = { dispose() {} };
   const uri = fsPath => ({ scheme: 'file', fsPath, toString: () => 'file://' + fsPath });
@@ -135,7 +135,7 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
     const last = targets().at(-1);
     assert.equal(last?.name, name);
     assert.equal(last?.editing?.name, editing);
-    assert.match(last.url, /__component_explorer_preview__\/\?target=src%2F/);
+    assert.match(last.url, /__react_atlas_preview__\/\?target=src%2F/);
   }
   const go = async (file, marker) => { app.handlers.editor(editorFor(file, marker)); await sleep(250); };
 
@@ -168,7 +168,7 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
   await go('src/Other.tsx', '<p'); await expectTarget('Page', 'Other');
   assert.deepEqual({ ...targets().at(-1).editing }, { id: 'src/Other.tsx#Other', name: 'Other', file: 'Other.tsx' }, 'Locked outlines the component at the cursor too');
   app.api.window.activeTextEditor = editorFor('src/Other.tsx', '<p');
-  await app.commands['componentExplorer.preview']();
+  await app.commands['reactAtlas.preview']();
   await expectTarget('Other');
 
   // Follow Editor previews every component at the cursor.

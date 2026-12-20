@@ -37,7 +37,7 @@ test('renamed imports, local components, fragments, repeated uses and recursion'
 });
 
 test('routing and render signals: <Route element>, route objects, children and Outlet', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'ce-route-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-route-'));
   try {
     mkdirSync(path.join(root, 'src'));
     const file = path.join(root, 'src', 'App.tsx');

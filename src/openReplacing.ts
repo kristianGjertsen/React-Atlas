@@ -11,7 +11,7 @@ const tabsFor = (uri: vscode.Uri) =>
   (vscode.window.tabGroups?.all ?? []).flatMap(group => group.tabs).filter(tab => tabUri(tab)?.toString() === uri.toString());
 
 /**
- * Opens a file in place of the file opened last from Component Explorer, so navigating never piles up tabs.
+ * Opens a file in place of the file opened last from React Atlas, so navigating never piles up tabs.
  * Tabs with unsaved changes, pinned tabs and files that were already open are left alone.
  */
 export async function openReplacing(uri: vscode.Uri, options: vscode.TextDocumentShowOptions = {}) {

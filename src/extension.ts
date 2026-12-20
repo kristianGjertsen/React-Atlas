@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { registerFileExplorer } from './fileExplorer';
 import { registerLivePreview } from './livePreview';
+import { registerDevServers } from './devServer';
 import { registerCodeLens } from './codeLens';
 import { createGraphStore, type GraphStore } from './graphStore';
 import { openReplacing } from './openReplacing';
@@ -24,13 +25,13 @@ function fileArgument(target: unknown): vscode.Uri | undefined {
 
 export function activate(context: vscode.ExtensionContext) {
   const graphs = createGraphStore(context);
-  const livePreview = registerLivePreview(context, graphs);
+  const livePreview = registerLivePreview(context, graphs, registerDevServers(context));
   registerFileExplorer(context);
   registerCodeLens(context, graphs, livePreview.previewComponent);
   context.subscriptions.push(
-    vscode.commands.registerCommand('componentExplorer.open', () => openExplorer(context, graphs, livePreview.previewComponent)),
+    vscode.commands.registerCommand('reactAtlas.open', () => openExplorer(context, graphs, livePreview.previewComponent)),
     // CodeLens passes the component's name too; the Explorer passes the selected files there instead.
-    vscode.commands.registerCommand('componentExplorer.revealInMap', (target?: unknown, component?: unknown) => {
+    vscode.commands.registerCommand('reactAtlas.revealInMap', (target?: unknown, component?: unknown) => {
       const file = fileArgument(target);
       if (file) return openExplorer(context, graphs, livePreview.previewComponent, file, typeof component === 'string' ? component : undefined);
     }),
@@ -47,12 +48,12 @@ async function openExplorer(context: vscode.ExtensionContext, graphs: GraphStore
     return;
   }
   if (!vscode.workspace.isTrusted) {
-    vscode.window.showWarningMessage('Trust this workspace before running Component Explorer.');
+    vscode.window.showWarningMessage('Trust this workspace before running React Atlas.');
     return;
   }
   const dist = vscode.Uri.joinPath(context.extensionUri, 'dist');
   const current = vscode.window.createWebviewPanel(
-    'componentExplorer.map', 'Component Explorer', vscode.ViewColumn.Active,
+    'reactAtlas.map', 'React Atlas', vscode.ViewColumn.Active,
     { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [dist] }
   );
   // The tab shows the same icon as the Open Component Graph action, darker in light themes.
@@ -107,7 +108,7 @@ async function openExplorer(context: vscode.ExtensionContext, graphs: GraphStore
   const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${source} 'unsafe-inline'; img-src ${source} data:; font-src ${source}; frame-src http://localhost:* http://127.0.0.1:* http://[::1]:* https://localhost:* https://127.0.0.1:* https://[::1]:*;">
-<link rel="stylesheet" href="${css}"><title>Component Explorer</title></head>
+<link rel="stylesheet" href="${css}"><title>React Atlas</title></head>
 <body><div id="root"></div><script nonce="${nonce}" src="${script}"></script></body></html>`;
   disposables.push(current.webview.onDidReceiveMessage(async (message: unknown) => {
     if (!message || typeof message !== 'object') return;

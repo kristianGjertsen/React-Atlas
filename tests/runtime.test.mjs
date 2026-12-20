@@ -2,14 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import ts from 'typescript';
 import path from 'node:path';
-import componentExplorer, { instrumentJsx } from '../runtime/vite-plugin.mjs';
+import reactAtlas, { instrumentJsx } from '../runtime/vite-plugin.mjs';
 
 test('instrument DOM tags, not custom components, and preserve valid JSX', () => {
   const root = path.resolve('demo');
   const file = path.join(root,'src','Example.tsx');
   const code = "function Hero(){return <section><Child/><div>{[1,2].map(x=><span key={x}>{x}</span>)}</div></section>}";
   const result = instrumentJsx(code,file,root);
-  assert.equal((result.match(/data-ce-id="src\/Example\.tsx#Hero"/g)||[]).length,3);
+  assert.equal((result.match(/data-ra-id="src\/Example\.tsx#Hero"/g)||[]).length,3);
   assert.match(result,/<Child\/>/);
   const emitted = ts.transpileModule(result,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX},reportDiagnostics:true});
   assert.equal(emitted.diagnostics.length,0);
@@ -18,10 +18,10 @@ test('instrument DOM tags, not custom components, and preserve valid JSX', () =>
 test('instrument named arrow component and skip outside root/duplicates', () => {
   const root = path.resolve('demo');
   const file = path.join(root,'src','Card.tsx');
-  assert.match(instrumentJsx('export const Card = () => <article />',file,root),/data-ce-id="src\/Card\.tsx#Card"/);
-  assert.equal(instrumentJsx('const Card = () => <article data-ce-id="a" />',file,root),null);
+  assert.match(instrumentJsx('export const Card = () => <article />',file,root),/data-ra-id="src\/Card\.tsx#Card"/);
+  assert.equal(instrumentJsx('const Card = () => <article data-ra-id="a" />',file,root),null);
   assert.equal(instrumentJsx('const Card = () => <article />',path.resolve('external/Card.tsx'),root),null);
-  assert.equal(componentExplorer().apply,'serve');
+  assert.equal(reactAtlas().apply,'serve');
 });
 
 test('source URLs point to component definitions with encoded paths and exact lines', () => {
@@ -29,9 +29,9 @@ test('source URLs point to component definitions with encoded paths and exact li
   const file = path.join(root, 'src', 'A # card.tsx');
   const source = '\nexport function Hero() {\n  return <section />;\n}\n\nexport const Card = () => <article />;';
   const result = instrumentJsx(source, file, root);
-  const urls = [...result.matchAll(/data-ce-source="([^"]+)"/g)].map(match => match[1]);
+  const urls = [...result.matchAll(/data-ra-source="([^"]+)"/g)].map(match => match[1]);
   assert.equal(urls.length, 2);
-  const elements = [...result.matchAll(/data-ce-element="([^"]+)"/g)].map(match => match[1]);
+  const elements = [...result.matchAll(/data-ra-element="([^"]+)"/g)].map(match => match[1]);
   assert.match(elements[0], /A%20%23%20card.tsx:3:10$/);
   assert.match(elements[1], /A%20%23%20card.tsx:6:27$/);
   assert.match(urls[0], /A%20%23%20card.tsx:2:17$/);
@@ -48,7 +48,7 @@ test('bridge source changes reload the page and middleware serves the current so
   const httpServer = new EventEmitter();
   const messages = [];
   let handler;
-  componentExplorer().configureServer({
+  reactAtlas().configureServer({
     watcher, httpServer,
     ws: { send: message => messages.push(message) },
     middlewares: { use: (_route, callback) => { handler = callback; } },

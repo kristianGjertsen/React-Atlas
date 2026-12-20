@@ -65,7 +65,7 @@ const memento = () => { const data = new Map(); return { get: key => data.get(ke
 const label = node => path.basename(node.uri.fsPath) + (node.folder ? '/' : '');
 
 test('Component Files: flow order, drag-and-drop to Manual, persistence and renames, without touching files', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'ce-files-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-files-'));
   try {
     cpSync(path.resolve('demo/src'), path.join(root, 'src'), { recursive: true });
     cpSync(path.resolve('demo/index.html'), path.join(root, 'index.html'));
@@ -84,7 +84,7 @@ test('Component Files: flow order, drag-and-drop to Manual, persistence and rena
     const components = await provider.getChildren(src.find(n => label(n) === 'components/'));
     assert.deepEqual(components.map(label), ['Header.tsx', 'Hero.tsx', 'Action.tsx', 'Projects.tsx', 'ProjectCard.tsx', 'Footer.tsx']);
     const item = provider.getTreeItem(components[0]);
-    assert.equal(item.command.command, 'componentExplorer.files.open');
+    assert.equal(item.command.command, 'reactAtlas.files.open');
     assert.equal(item.resourceUri, components[0].uri);
     // Menus read the file type from the item, not from whichever editor happens to be active.
     assert.equal(item.contextValue, 'file.source');
@@ -118,7 +118,7 @@ test('Component Files: flow order, drag-and-drop to Manual, persistence and rena
     assert.match(fake.status.at(-1), /never moved/);
 
     // Keyboard move and persistence across a restart with the same workspace state.
-    await fake.commands.get('componentExplorer.files.moveDown')(components[0]);
+    await fake.commands.get('reactAtlas.files.moveDown')(components[0]);
     fake = activate(root, state);
     provider = fake.view.treeDataProvider;
     assert.equal(fake.view.description, 'Manual');
@@ -130,21 +130,21 @@ test('Component Files: flow order, drag-and-drop to Manual, persistence and rena
     const old = fake.uri(path.join(root, 'src/components/Hero.tsx'));
     const renamed = fake.uri(path.join(root, 'src/components/Intro.tsx'));
     await provider.renamed([{ oldUri: old, newUri: renamed }]);
-    const saved = state.get('componentExplorer.files.manualOrder')[folder.uri.toString()];
+    const saved = state.get('reactAtlas.files.manualOrder')[folder.uri.toString()];
     assert.deepEqual(saved.slice(0, 3), ['Footer.tsx', 'Intro.tsx', 'Header.tsx']);
 
-    await fake.commands.get('componentExplorer.files.sortFlow')();
+    await fake.commands.get('reactAtlas.files.sortFlow')();
     assert.equal((await provider.getChildren(folder)).map(label)[0], 'Header.tsx');
     assert.equal(JSON.stringify(readdirSync(root, { recursive: true }).sort()), before, 'the filesystem is unchanged');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('opening files from Component Files replaces the last tab it opened, but keeps edited and already-open tabs', async () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'ce-tabs-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-tabs-'));
   try {
     for (const name of ['a.tsx', 'b.tsx', 'c.tsx', 'd.tsx']) writeFileSync(path.join(root, name), '');
     const fake = activate(root, memento());
-    const open = fake.commands.get('componentExplorer.files.open');
+    const open = fake.commands.get('reactAtlas.files.open');
     const file = name => fake.uri(path.join(root, name));
     const names = () => fake.tabs.map(t => path.basename(t.input.uri.fsPath));
     await open(file('a.tsx'));

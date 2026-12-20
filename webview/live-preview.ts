@@ -10,7 +10,7 @@ interface Saved { open?: boolean; width?: number; mode?: Mode; view?: View }
 type View = 'single' | 'grid';
 type Axis = { prop: string; values: (string | number)[]; default?: string | number };
 
-const channel = 'component-explorer-v1';
+const channel = 'react-atlas-v1';
 const option = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Option' : 'Alt';
 const LIVE_HINT = `Live: updates when you save.\n${option}-click a component in the preview to open its definition.\n${option}+Shift-click to open the exact JSX line.`;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,9 +53,9 @@ let jsonInvalid = '';
 const invalidFields = new Set<string>();
 const calls = new Map<string, number>();
 
-const isCallback = (value: unknown) => !!value && typeof value === 'object' && (value as Props).__ce_callback === true && Object.keys(value as Props).length === 1;
-const isComponent = (value: unknown) => !!value && typeof value === 'object' && typeof (value as Props).__ce_component === 'string' && Object.keys(value as Props).length === 1;
-const isDate = (value: unknown) => !!value && typeof value === 'object' && typeof (value as Props).__ce_date === 'string' && Object.keys(value as Props).length === 1;
+const isCallback = (value: unknown) => !!value && typeof value === 'object' && (value as Props).__ra_callback === true && Object.keys(value as Props).length === 1;
+const isComponent = (value: unknown) => !!value && typeof value === 'object' && typeof (value as Props).__ra_component === 'string' && Object.keys(value as Props).length === 1;
+const isDate = (value: unknown) => !!value && typeof value === 'object' && typeof (value as Props).__ra_date === 'string' && Object.keys(value as Props).length === 1;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const persist = () => vscode.setState({ open, width, mode, view } satisfies Saved);
@@ -127,7 +127,7 @@ function field(key: string, value: unknown) {
     row.classList.add('readonly');
   } else if (isComponent(value)) {
     // A component prop: the real component from the app, or a placeholder.
-    const reference = (value as { __ce_component: string }).__ce_component;
+    const reference = (value as { __ra_component: string }).__ra_component;
     control = document.createElement('span');
     control.className = 'callback';
     const placeholder = reference.startsWith('placeholder');
@@ -139,13 +139,13 @@ function field(key: string, value: unknown) {
     // Date props are edited as ISO text and rendered as real Date objects.
     const input = document.createElement('input');
     input.type = 'text';
-    input.value = (value as { __ce_date: string }).__ce_date;
+    input.value = (value as { __ra_date: string }).__ra_date;
     input.spellcheck = false;
     input.title = 'Date (ISO 8601), for example 2025-03-14 or 2025-03-14T10:30:00Z';
     input.addEventListener('input', () => {
       const valid = !Number.isNaN(Date.parse(input.value));
       input.classList.toggle('invalid', !valid);
-      if (valid) { invalidFields.delete(key); draft[key] = { __ce_date: input.value }; } else invalidFields.add(key);
+      if (valid) { invalidFields.delete(key); draft[key] = { __ra_date: input.value }; } else invalidFields.add(key);
       updateButtons();
     });
     control = input;
@@ -319,7 +319,7 @@ function fromFrame(data: Props) {
       : /time ?zone/i.test(text) ? '\nA prop the component uses as a time zone is not valid. Open Props ({ }) and enter one, for example Europe/Oslo.'
       : /locale|language tag/i.test(text) ? '\nA prop the component uses as a locale is not valid. Open Props ({ }) and enter one, for example nb-NO.'
       : /currency/i.test(text) ? '\nA prop the component uses as a currency is not valid. Open Props ({ }) and enter a code, for example NOK.'
-      : applied ? '' : '\nIf it needs a provider, export a wrapper from component-explorer.preview.tsx in the project root.';
+      : applied ? '' : '\nIf it needs a provider, export a wrapper from react-atlas.preview.tsx in the project root.';
     showError(text + hint);
   } else if (data.type === 'rendered') {
     if (data.empty) setStatus('warning', 'Nothing visible', 'Rendered, but nothing is visible. It may return null, only run effects, or need other props.');
@@ -353,7 +353,11 @@ window.addEventListener('message', event => {
   if (data.type === 'status') {
     clearFrame();
     setStatus('idle', 'Waiting', data.message);
-    showMessage(data.message);
+    const action = data.action;
+    showMessage(data.message, action && typeof action.label === 'string' ? {
+      label: action.label, title: action.title,
+      run: () => vscode.postMessage({ type: 'statusAction', kind: action.kind, config: action.config }),
+    } : undefined);
     return;
   }
   if (data.type !== 'target') return;

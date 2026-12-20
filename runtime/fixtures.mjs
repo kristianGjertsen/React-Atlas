@@ -2,8 +2,8 @@ import ts from 'typescript';
 import path from 'node:path';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 
-export const previewPrefix = '/__component_explorer_preview__/';
-export const entryPrefix = '/__component_explorer_entry__.js';
+export const previewPrefix = '/__react_atlas_preview__/';
+export const entryPrefix = '/__react_atlas_entry__.js';
 const componentName = /^[A-Z][A-Za-z0-9_$]*$/;
 const inside = (root, file) => { const relative = path.relative(root, file); return relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative); };
 
@@ -31,7 +31,7 @@ export function exposeComponent(source, file, name) {
   if (!componentName.test(name)) throw new Error('Invalid component name.');
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.JSX);
   if (!declarations(ast).some(node => node.name.text === name)) throw new Error(`${name} is not a top-level component. Move nested component definitions to module scope to preview them.`);
-  return source + `\nexport { ${name} as __ce_preview_component };\n`;
+  return source + `\nexport { ${name} as __ra_preview_component };\n`;
 }
 
 export const SAMPLE_DAY = '2025-03-14';
@@ -78,7 +78,7 @@ function sampleString(name) {
 }
 
 /** Marker for a prop that holds a component: the value is a reference id or a placeholder kind. */
-export const COMPONENT = '__ce_component';
+export const COMPONENT = '__ra_component';
 
 /**
  * Whether a type is a React component: 'exotic' for forwardRef/memo/lazy objects and classes (rendered as
@@ -173,9 +173,9 @@ export function sampleType(checker, type, name, depth = 0, seen = new Set(), con
     const kind = componentKind(checker, type);
     if (kind) return (context && typeReference(checker, declaration, context)) ?? { [COMPONENT]: kind === 'callable' ? 'placeholder:function' : 'placeholder' };
   }
-  if (checker.getSignaturesOfType(type, ts.SignatureKind.Call).length) return { __ce_callback: true };
+  if (checker.getSignaturesOfType(type, ts.SignatureKind.Call).length) return { __ra_callback: true };
   // A Date prop becomes a real Date in the preview (see materialize in isolated-client.js).
-  if (type.symbol?.name === 'Date' && checker.getPropertyOfType(type, 'getTime')) return { __ce_date: SAMPLE_TIME };
+  if (type.symbol?.name === 'Date' && checker.getPropertyOfType(type, 'getTime')) return { __ra_date: SAMPLE_TIME };
   if (type.flags & ts.TypeFlags.StringLiteral) return type.value;
   if (type.flags & ts.TypeFlags.NumberLiteral) return type.value;
   if (type.flags & ts.TypeFlags.BooleanLike) return true;
@@ -186,7 +186,7 @@ export function sampleType(checker, type, name, depth = 0, seen = new Set(), con
   }
   if (type.flags & ts.TypeFlags.StringLike) return sampleString(name);
   if (type.flags & ts.TypeFlags.NumberLike) return /year/i.test(name) ? 2025 : sampleDate(name)?.length > 10 || /^(timestamp|ms)$/i.test(name) ? Date.parse(SAMPLE_TIME) : 3;
-  if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return /^on[A-Z]/.test(name) ? { __ce_callback: true } : sampleString(name);
+  if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) return /^on[A-Z]/.test(name) ? { __ra_callback: true } : sampleString(name);
   const next = new Set(seen).add(type);
   if (checker.isArrayType(type) || checker.isTupleType(type)) {
     const elements = checker.getTypeArguments(type);

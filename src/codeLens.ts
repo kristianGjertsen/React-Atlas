@@ -5,7 +5,7 @@ import { lensTitle, usageSummary, type UsageFile } from './usages';
 import type { GraphStore } from './graphStore';
 
 const SELECTOR: vscode.DocumentSelector = ['typescriptreact', 'javascriptreact', 'typescript', 'javascript'].map(language => ({ scheme: 'file', language }));
-const SETTING = 'componentExplorer.codeLens.enabled';
+const SETTING = 'reactAtlas.codeLens.enabled';
 const relative = (folder: vscode.WorkspaceFolder, file: string) => path.relative(folder.uri.fsPath, file).split(path.sep).join('/');
 
 /**
@@ -35,10 +35,10 @@ export function registerCodeLens(context: vscode.ExtensionContext, graphs: Graph
         const where = summary.pages.length ? `\nOn ${summary.pages.join(', ')}` : '';
         lenses.push(
           new vscode.CodeLens(range, summary.count
-            ? { title: lensTitle(summary), command: 'componentExplorer.showUsages', arguments: [document.uri, name], tooltip: `Show where ${name} is used${where}` }
+            ? { title: lensTitle(summary), command: 'reactAtlas.showUsages', arguments: [document.uri, name], tooltip: `Show where ${name} is used${where}` }
             : { title: lensTitle(summary), command: '', tooltip: summary.kind === 'root' ? `${name} is the application root` : `No component renders ${name}${where}` }),
-          new vscode.CodeLens(range, { title: 'Open in Graph', command: 'componentExplorer.revealInMap', arguments: [document.uri, name], tooltip: `Select ${name} in the component graph` }),
-          new vscode.CodeLens(range, { title: 'Live Preview', command: 'componentExplorer.previewComponent', arguments: [document.uri, name], tooltip: `Render ${name} on its own in Live Preview` }),
+          new vscode.CodeLens(range, { title: 'Open in Graph', command: 'reactAtlas.revealInMap', arguments: [document.uri, name], tooltip: `Select ${name} in the component graph` }),
+          new vscode.CodeLens(range, { title: 'Live Preview', command: 'reactAtlas.previewComponent', arguments: [document.uri, name], tooltip: `Render ${name} on its own in Live Preview` }),
         );
       }
       return lenses;
@@ -118,8 +118,8 @@ export function registerCodeLens(context: vscode.ExtensionContext, graphs: Graph
     graphs.onDidChange(() => changed.fire()),
     vscode.workspace.onDidChangeConfiguration(event => { if (event.affectsConfiguration(SETTING)) changed.fire(); }),
     vscode.workspace.onDidGrantWorkspaceTrust(() => changed.fire()),
-    vscode.commands.registerCommand('componentExplorer.showUsages', showUsages),
-    vscode.commands.registerCommand('componentExplorer.previewComponent', (uri: unknown, name: unknown) => {
+    vscode.commands.registerCommand('reactAtlas.showUsages', showUsages),
+    vscode.commands.registerCommand('reactAtlas.previewComponent', (uri: unknown, name: unknown) => {
       if (uri instanceof vscode.Uri && typeof name === 'string') return preview(uri.fsPath, name);
     }),
   );

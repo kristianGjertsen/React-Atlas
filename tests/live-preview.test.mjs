@@ -40,7 +40,7 @@ test('Vite publishes its actual port and removes discovery on shutdown', () => {
   try {
     registerPreviewServer({ httpServer, config: { base: '/app/', server: {} } }, root);
     httpServer.emit('listening');
-    const file = path.join(root, 'node_modules/.cache/component-explorer/server.json');
+    const file = path.join(root, 'node_modules/.cache/react-atlas/server.json');
     const record = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(record.root, root);
     assert.equal(record.url, 'http://localhost:5199/app/');

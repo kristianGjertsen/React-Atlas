@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { fixtureFor, forgetSources, previewFile, setupImports, previewPrefix, entryPrefix } from './fixtures.mjs';
 
 const clientFile = fileURLToPath(new URL('./isolated-client.js', import.meta.url));
-const virtualPrefix = '\0component-explorer-preview:';
+const virtualPrefix = '\0react-atlas-preview:';
 const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 
 export function parseTarget(root, raw) {
@@ -34,7 +34,7 @@ export function createIsolatedPreview() {
     let fixture = cache.get(raw);
     if (!fixture) { fixture = fixtureFor(root, relative, name); remember(raw, fixture); }
     const setup = setupImports(root).map(file => `import ${JSON.stringify(importUrl(file))};`).join('\n');
-    const wrapper = ['component-explorer.preview.tsx', 'component-explorer.preview.jsx'].map(file => path.join(root, file)).find(existsSync);
+    const wrapper = ['react-atlas.preview.tsx', 'react-atlas.preview.jsx'].map(file => path.join(root, file)).find(existsSync);
     let wrapperCode = 'const Wrapper = null;';
     if (wrapper) wrapperCode = `import Wrapper from ${JSON.stringify(importUrl(wrapper))};`;
     else {
@@ -46,13 +46,13 @@ export function createIsolatedPreview() {
     }
     // Components that props refer to, imported on demand: a missing one becomes a placeholder, not a failed page.
     const loaders = (fixture.components ?? []).map(component => {
-      const url = component.bare ?? importUrl(component.file) + (component.expose ? '?__ce_component=' + encodeURIComponent(component.expose) : '');
-      const pick = component.expose ? '__ce_preview_component' : component.exportName;
+      const url = component.bare ?? importUrl(component.file) + (component.expose ? '?__ra_component=' + encodeURIComponent(component.expose) : '');
+      const pick = component.expose ? '__ra_preview_component' : component.exportName;
       return `  ${JSON.stringify(component.id)}: () => import(${JSON.stringify(url)}).then(module => module[${JSON.stringify(pick)}]),`;
     }).join('\n');
     return `import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { __ce_preview_component as Selected } from ${JSON.stringify(importUrl(file) + '?__ce_component=' + encodeURIComponent(name))};
+import { __ra_preview_component as Selected } from ${JSON.stringify(importUrl(file) + '?__ra_component=' + encodeURIComponent(name))};
 ${setup}
 ${wrapperCode}
 ${readFileSync(clientFile, 'utf8')}
@@ -61,7 +61,7 @@ ${loaders}
 }, ${JSON.stringify(fixture.variants ?? [])});
 if (import.meta.hot) {
   // Sent only when this preview's sample props or variants changed; other edits arrive through Vite HMR.
-  import.meta.hot.on('component-explorer:preview-update', data => {
+  import.meta.hot.on('react-atlas:preview-update', data => {
     if (!data || !Array.isArray(data.targets) || data.targets.includes(${JSON.stringify(raw)})) window.location.reload();
   });
 }
@@ -77,7 +77,7 @@ if (import.meta.hot) {
         for (const module of server.moduleGraph?.idToModuleMap?.values() ?? []) {
           if (module.id?.startsWith(virtualPrefix) && (!targets || targets.includes(module.id.slice(virtualPrefix.length)))) server.moduleGraph.invalidateModule(module);
         }
-        server.ws.send({ type: 'custom', event: 'component-explorer:preview-update', data: targets ? { targets } : {} });
+        server.ws.send({ type: 'custom', event: 'react-atlas:preview-update', data: targets ? { targets } : {} });
       };
       /**
        * After saves settle, the fixtures of open previews are computed again. A preview reloads only when its
@@ -119,12 +119,12 @@ if (import.meta.hot) {
           const script = base + entryPrefix.slice(1) + '?target=' + encodeURIComponent(raw);
           // Only the component: tools live in the VS Code webview, so nothing here restyles it.
           const html = `<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(name)} preview</title>
-<style>#ce-component{min-height:100vh;box-sizing:border-box;padding:12px}</style></head><body><div id="ce-component"></div><script type="module" src="${escapeHtml(script)}"></script></body></html>`;
+<style>#ra-component{min-height:100vh;box-sizing:border-box;padding:12px}</style></head><body><div id="ra-component"></div><script type="module" src="${escapeHtml(script)}"></script></body></html>`;
           response.end(await server.transformIndexHtml(base + previewPrefix.slice(1), html));
         } catch (error) {
           response.statusCode = 400;
           const message = JSON.stringify(String(error.message)).replace(/</g, '\\u003c');
-          response.end(`<!doctype html><html><body><script>parent.postMessage({ channel: 'component-explorer-v1', type: 'isolatedError', message: ${message} }, '*');</script></body></html>`);
+          response.end(`<!doctype html><html><body><script>parent.postMessage({ channel: 'react-atlas-v1', type: 'isolatedError', message: ${message} }, '*');</script></body></html>`);
         }
       });
     },

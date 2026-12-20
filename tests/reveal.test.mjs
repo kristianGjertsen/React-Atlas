@@ -21,7 +21,7 @@ test('the occurrence to reveal is the shortest rendering path, or its own root',
   assert.equal(occurrenceKey(graph, ['App', 'Loose'], 'Loose'), JSON.stringify(['Loose']));
 });
 
-test('Reveal in Component Explorer opens the map and selects the file, from the Explorer or Component Files', async () => {
+test('Reveal in React Atlas opens the map and selects the file, from the Explorer or Component Files', async () => {
   const card = { id: 'src/Card.tsx#Card', name: 'Card', file: 'src/Card.tsx', line: 1, column: 1 };
   const graph = { components: [card], connections: [], roots: [card.id], scanned: 2, truncated: false };
   const result = await build({
@@ -53,7 +53,7 @@ test('Reveal in Component Explorer opens the map and selects the file, from the 
       getConfiguration: () => ({ get: (_name, fallback) => fallback }),
       findFiles: async () => [uri('/workspace/src/Card.tsx')],
       onDidSaveTextDocument: () => disposable,
-      onDidChangeConfiguration: () => disposable, onDidGrantWorkspaceTrust: () => disposable,
+      onDidChangeConfiguration: () => disposable, onDidGrantWorkspaceTrust: () => disposable, onDidChangeWorkspaceFolders: () => disposable,
       createFileSystemWatcher: () => ({ ...disposable, onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable }),
     },
     window: {
@@ -67,15 +67,15 @@ test('Reveal in Component Explorer opens the map and selects the file, from the 
           onDidReceiveMessage: handler => { receive = handler; return disposable; },
         } };
       },
-      registerWebviewViewProvider: () => disposable, onDidChangeActiveTextEditor: () => disposable, onDidChangeTextEditorSelection: () => disposable,
+      registerWebviewViewProvider: () => disposable, onDidChangeActiveTextEditor: () => disposable, onDidCloseTerminal: () => disposable, onDidChangeTextEditorSelection: () => disposable,
     },
   };
   const module = { exports: {} };
   vm.runInNewContext(result.outputFiles[0].text, { module, exports: module.exports, require: name => name === 'vscode' ? api : require(name), setTimeout, clearTimeout, setInterval, clearInterval });
-  module.exports.activate({ subscriptions: [], extensionUri: uri('/extension'), globalState: { get() {}, async update() {} } });
+  module.exports.activate({ subscriptions: [], extensionUri: uri('/extension'), globalState: { get() {}, async update() {} }, workspaceState: { get: (_key, fallback) => fallback, async update() {} } });
 
   // From the Explorer: a Uri. The map opens, scans, then selects.
-  await commands['componentExplorer.revealInMap'](uri('/workspace/src/Card.tsx'));
+  await commands['reactAtlas.revealInMap'](uri('/workspace/src/Card.tsx'));
   assert.equal(panels, 1);
   await receive({ type: 'ready' });
   await sleep(10);
@@ -84,22 +84,22 @@ test('Reveal in Component Explorer opens the map and selects the file, from the 
   assert.equal(posted.at(-1).file, 'src/Card.tsx');
 
   // From Component Files: a node with a uri. The open map is brought forward, not opened again.
-  await commands['componentExplorer.revealInMap']({ uri: uri('/workspace/src/Card.tsx'), folder: false });
+  await commands['reactAtlas.revealInMap']({ uri: uri('/workspace/src/Card.tsx'), folder: false });
   assert.equal(panels, 1);
   assert.equal(revealed, 1);
   assert.equal(posted.filter(m => m.type === 'reveal').length, 2);
   assert.equal(posted.at(-1).component, undefined);
 
   // From CodeLens: the component's name selects that component; the Explorer's selection array is not a name.
-  await commands['componentExplorer.revealInMap'](uri('/workspace/src/Card.tsx'), 'Card');
+  await commands['reactAtlas.revealInMap'](uri('/workspace/src/Card.tsx'), 'Card');
   assert.deepEqual({ ...posted.at(-1) }, { type: 'reveal', file: 'src/Card.tsx', component: 'Card' });
-  await commands['componentExplorer.revealInMap'](uri('/workspace/src/Card.tsx'), [uri('/workspace/src/Card.tsx')]);
+  await commands['reactAtlas.revealInMap'](uri('/workspace/src/Card.tsx'), [uri('/workspace/src/Card.tsx')]);
   assert.equal(posted.at(-1).component, undefined);
   posted.splice(posted.length - 2, 2);
 
   // Files without components, and files from elsewhere, explain instead.
-  await commands['componentExplorer.revealInMap'](uri('/workspace/src/useThing.ts'));
-  await commands['componentExplorer.revealInMap'](uri('/other/App.tsx'));
+  await commands['reactAtlas.revealInMap'](uri('/workspace/src/useThing.ts'));
+  await commands['reactAtlas.revealInMap'](uri('/other/App.tsx'));
   assert.match(notices[0], /No React components were found in useThing\.ts/);
   assert.match(notices[1], /outside workspace/);
   assert.equal(posted.filter(m => m.type === 'reveal').length, 2);

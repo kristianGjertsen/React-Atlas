@@ -29,7 +29,7 @@ export function instrumentJsx(source, absoluteFile, root) {
     }
     if (owner && (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
       ts.isIdentifier(node.tagName) && /^[a-z]/.test(node.tagName.text)) {
-      const already = node.attributes.properties.some(p => ts.isJsxAttribute(p) && p.name.getText(ast) === 'data-ce-id');
+      const already = node.attributes.properties.some(p => ts.isJsxAttribute(p) && p.name.getText(ast) === 'data-ra-id');
       if (!already) {
         const id = file + '#' + owner.name;
         // JSX attribute string values are HTML entities; encode paths safely.
@@ -37,7 +37,7 @@ export function instrumentJsx(source, absoluteFile, root) {
         const elementPosition = ast.getLineAndCharacterOfPosition(node.getStart(ast));
         const sourceUrl = 'vscode://file/' + slash(path.resolve(absoluteFile)).replace(/^\//, '').split('/').map(encodeURIComponent).join('/') + ':' + owner.line + ':' + owner.column;
         const elementUrl = sourceUrl.replace(/:\d+:\d+$/, ':' + (elementPosition.line + 1) + ':' + (elementPosition.character + 1));
-        edits.push([node.tagName.end, ' data-ce-id="' + safe + '" data-ce-source="' + sourceUrl + '" data-ce-element="' + elementUrl + '"']);
+        edits.push([node.tagName.end, ' data-ra-id="' + safe + '" data-ra-source="' + sourceUrl + '" data-ra-element="' + elementUrl + '"']);
       }
     }
     ts.forEachChild(node, child => visit(child, owner));
@@ -49,11 +49,11 @@ export function instrumentJsx(source, absoluteFile, root) {
   return code;
 }
 
-export default function componentExplorer() {
+export default function reactAtlas() {
   let root;
   const isolated = createIsolatedPreview();
   return {
-    name: 'component-explorer-dev',
+    name: 'react-atlas-dev',
     enforce: 'pre',
     apply: 'serve',
     configResolved(config) { root = config.root; isolated.configResolved(config); },
@@ -69,7 +69,7 @@ export default function componentExplorer() {
       };
       server.watcher.on('change', reloadBridge);
       server.httpServer?.once('close', () => server.watcher.off('change', reloadBridge));
-      server.middlewares.use('/__component_explorer_bridge__.js', (_req, response) => {
+      server.middlewares.use('/__react_atlas_bridge__.js', (_req, response) => {
         response.setHeader('Content-Type', 'text/javascript; charset=utf-8');
         response.setHeader('Cache-Control', 'no-store');
         response.end(readFileSync(bridgeFile, 'utf8'));
@@ -77,12 +77,12 @@ export default function componentExplorer() {
     },
     transformIndexHtml(_html, context) {
       if (context?.path?.includes(previewPrefix)) return [];
-      return [{ tag: 'script', attrs: { type: 'module', src: '/__component_explorer_bridge__.js' }, injectTo: 'head' }];
+      return [{ tag: 'script', attrs: { type: 'module', src: '/__react_atlas_bridge__.js' }, injectTo: 'head' }];
     },
     transform(source, id) {
       const [file, query = ''] = id.split('?');
       if (!root || file.includes('node_modules') || !/\.[jt]sx$/.test(file)) return;
-      const selected = new URLSearchParams(query).get('__ce_component');
+      const selected = new URLSearchParams(query).get('__ra_component');
       // The previewed component is instrumented too, so its own elements can be outlined and Option-clicked.
       if (selected) return { code: exposeComponent(instrumentJsx(source, file, root) ?? source, file, selected), map: null };
       if (query) return;

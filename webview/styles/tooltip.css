@@ -1,4 +1,4 @@
-.ce-tooltip { position: fixed; z-index: 10000; max-width: 320px; padding: 4px 8px; font-size: 12px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere;
+.ra-tooltip { position: fixed; z-index: 10000; max-width: 320px; padding: 4px 8px; font-size: 12px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere;
   color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground, #ccc)); background: var(--vscode-editorHoverWidget-background, #252526);
   border: 1px solid var(--vscode-editorHoverWidget-border, #454545); border-radius: 3px; box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, .36)); pointer-events: none; }
-.ce-tooltip[hidden] { display: none; }
+.ra-tooltip[hidden] { display: none; }

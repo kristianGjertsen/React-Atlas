@@ -10,13 +10,13 @@ import {
   type Entry, type SortMode,
 } from './fileOrder';
 
-/** Files that can define React components, as the Reveal in Component Explorer action accepts them. */
+/** Files that can define React components, as the Reveal in React Atlas action accepts them. */
 const SOURCE = /\.(tsx|jsx|ts|js|mts|mjs)$/i;
 
-const VIEW = 'componentExplorer.files';
-const MIME = 'application/vnd.code.tree.componentexplorer.files';
-const MODE_KEY = 'componentExplorer.files.mode';
-const ORDER_KEY = 'componentExplorer.files.manualOrder';
+const VIEW = 'reactAtlas.files';
+const MIME = 'application/vnd.code.tree.reactatlas.files';
+const MODE_KEY = 'reactAtlas.files.mode';
+const ORDER_KEY = 'reactAtlas.files.manualOrder';
 
 interface FileNode {
   uri: vscode.Uri;
@@ -76,7 +76,7 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
 
   async setMode(mode: SortMode) {
     await this.state.update(MODE_KEY, mode);
-    await vscode.commands.executeCommand('setContext', 'componentExplorer.files.mode', mode);
+    await vscode.commands.executeCommand('setContext', 'reactAtlas.files.mode', mode);
     this.describe();
     this.refresh();
   }
@@ -146,7 +146,7 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
     item.contextValue = node.isRoot ? 'root' : node.folder ? 'folder' : SOURCE.test(node.uri.fsPath) ? 'file.source' : 'file';
     item.tooltip = node.isRoot ? node.workspace.uri.fsPath : relativeTo(node.workspace, node.uri);
     if (!node.folder) {
-      item.command = { command: 'componentExplorer.files.open', title: 'Open', arguments: [node.uri] };
+      item.command = { command: 'reactAtlas.files.open', title: 'Open', arguments: [node.uri] };
       const icon = this.icons.get(keyOf(node.workspace.uri))?.get(relativeTo(node.workspace, node.uri));
       if (icon) item.iconPath = vscode.Uri.joinPath(this.extensionUri, 'icons', icon + '.svg');
     }
@@ -308,7 +308,7 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
   const view = vscode.window.createTreeView(VIEW, { treeDataProvider: provider, dragAndDropController: provider, canSelectMany: true, showCollapseAll: true });
   provider.view = view;
   provider.describe();
-  void vscode.commands.executeCommand('setContext', 'componentExplorer.files.mode', provider.mode);
+  void vscode.commands.executeCommand('setContext', 'reactAtlas.files.mode', provider.mode);
 
   const selected = (node?: FileNode) => node ?? view.selection[0];
   let timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -344,29 +344,29 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
     vscode.window.onDidChangeActiveTextEditor(editor => void reveal(editor)),
     view.onDidChangeVisibility(event => { if (event.visible) void reveal(vscode.window.activeTextEditor); }),
     { dispose() { for (const timer of timers.values()) clearTimeout(timer); timers = new Map(); clearTimeout(structure); } },
-    vscode.commands.registerCommand('componentExplorer.files.open', (uri: vscode.Uri) => openReplacing(uri, { preserveFocus: true })),
-    vscode.commands.registerCommand('componentExplorer.files.sortFlow', () => provider.setMode('flow')),
-    vscode.commands.registerCommand('componentExplorer.files.sortManual', () => provider.setMode('manual')),
-    vscode.commands.registerCommand('componentExplorer.files.refresh', () => {
+    vscode.commands.registerCommand('reactAtlas.files.open', (uri: vscode.Uri) => openReplacing(uri, { preserveFocus: true })),
+    vscode.commands.registerCommand('reactAtlas.files.sortFlow', () => provider.setMode('flow')),
+    vscode.commands.registerCommand('reactAtlas.files.sortManual', () => provider.setMode('manual')),
+    vscode.commands.registerCommand('reactAtlas.files.refresh', () => {
       for (const folder of vscode.workspace.workspaceFolders ?? []) provider.invalidateFlow(folder);
       provider.refresh();
     }),
-    vscode.commands.registerCommand('componentExplorer.files.moveUp', (node?: FileNode) => { const n = selected(node); if (n && !n.isRoot) return provider.move(n, -1); }),
-    vscode.commands.registerCommand('componentExplorer.files.moveDown', (node?: FileNode) => { const n = selected(node); if (n && !n.isRoot) return provider.move(n, 1); }),
-    vscode.commands.registerCommand('componentExplorer.files.resetFolder', (node?: FileNode) => provider.resetFolder(selected(node))),
-    vscode.commands.registerCommand('componentExplorer.files.resetAll', async () => {
+    vscode.commands.registerCommand('reactAtlas.files.moveUp', (node?: FileNode) => { const n = selected(node); if (n && !n.isRoot) return provider.move(n, -1); }),
+    vscode.commands.registerCommand('reactAtlas.files.moveDown', (node?: FileNode) => { const n = selected(node); if (n && !n.isRoot) return provider.move(n, 1); }),
+    vscode.commands.registerCommand('reactAtlas.files.resetFolder', (node?: FileNode) => provider.resetFolder(selected(node))),
+    vscode.commands.registerCommand('reactAtlas.files.resetAll', async () => {
       const choice = await vscode.window.showWarningMessage('Reset the manual order of every folder in this workspace?', { modal: true }, 'Reset');
       if (choice === 'Reset') await provider.resetAll();
     }),
-    vscode.commands.registerCommand('componentExplorer.files.openToSide', (node?: FileNode) => {
+    vscode.commands.registerCommand('reactAtlas.files.openToSide', (node?: FileNode) => {
       const n = selected(node);
       if (n && !n.folder) return vscode.commands.executeCommand('vscode.open', n.uri, { viewColumn: vscode.ViewColumn.Beside });
     }),
-    vscode.commands.registerCommand('componentExplorer.files.revealInExplorer', (node?: FileNode) => {
+    vscode.commands.registerCommand('reactAtlas.files.revealInExplorer', (node?: FileNode) => {
       const n = selected(node);
       if (n) return vscode.commands.executeCommand('revealInExplorer', n.uri);
     }),
-    vscode.commands.registerCommand('componentExplorer.files.copyRelativePath', (node?: FileNode) => {
+    vscode.commands.registerCommand('reactAtlas.files.copyRelativePath', (node?: FileNode) => {
       const n = selected(node);
       if (n) return vscode.env.clipboard.writeText(relativeTo(n.workspace, n.uri));
     }),

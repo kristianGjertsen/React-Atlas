@@ -20,10 +20,10 @@ function routeExample(route) {
 }
 
 function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, target, components = {}, variants = []) {
-  const channel = 'component-explorer-v1';
-  const container = document.getElementById('ce-component');
+  const channel = 'react-atlas-v1';
+  const container = document.getElementById('ra-component');
   const root = createRoot(container);
-  const key = 'ce-preview-props:' + target;
+  const key = 'ra-preview-props:' + target;
   let props = generatedProps;
   try { const saved = sessionStorage.getItem(key); if (saved) props = JSON.parse(saved); } catch {}
   const emit = (type, data = {}) => window.parent.postMessage({ channel, type, ...data }, '*');
@@ -33,7 +33,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   const loaded = {};
   const ready = Promise.all(Object.entries(components).map(async ([id, load]) => {
     try { const component = await load(); if (component) loaded[id] = component; }
-    catch (err) { console.warn('[Component Explorer] Could not import ' + id + ':', err); }
+    catch (err) { console.warn('[React Atlas] Could not import ' + id + ':', err); }
   }));
   const placeholders = new Map();
   /**
@@ -46,7 +46,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
     if (placeholders.has(key)) return placeholders.get(key);
     const box = (props, ref) => {
       const size = typeof props?.size === 'number' || typeof props?.size === 'string' ? props.size : '1em';
-      return React.createElement('span', { ref, 'data-ce-placeholder': label, title: label + ': placeholder component in Live Preview', style: {
+      return React.createElement('span', { ref, 'data-ra-placeholder': label, title: label + ': placeholder component in Live Preview', style: {
         display: 'inline-block', width: size, height: size, minWidth: 8, minHeight: 8, boxSizing: 'border-box',
         border: '1px dashed currentColor', borderRadius: 3, opacity: .55, verticalAlign: 'middle',
       } });
@@ -67,11 +67,11 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   }
 
   function materialize(value, path) {
-    if (value && typeof value === 'object' && typeof value.__ce_component === 'string' && Object.keys(value).length === 1)
-      return loaded[value.__ce_component] ?? placeholder(path || 'component', value.__ce_component === 'placeholder:function' ? 'function' : 'element');
-    if (value && typeof value === 'object' && value.__ce_callback === true && Object.keys(value).length === 1)
+    if (value && typeof value === 'object' && typeof value.__ra_component === 'string' && Object.keys(value).length === 1)
+      return loaded[value.__ra_component] ?? placeholder(path || 'component', value.__ra_component === 'placeholder:function' ? 'function' : 'element');
+    if (value && typeof value === 'object' && value.__ra_callback === true && Object.keys(value).length === 1)
       return (...args) => emit('callback', { name: path, args: args.length });
-    if (value && typeof value === 'object' && typeof value.__ce_date === 'string' && Object.keys(value).length === 1) return new Date(value.__ce_date);
+    if (value && typeof value === 'object' && typeof value.__ra_date === 'string' && Object.keys(value).length === 1) return new Date(value.__ra_date);
     if (Array.isArray(value)) return value.map((item, i) => materialize(item, path + '[' + i + ']'));
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, item]) => [k, materialize(item, path ? path + '.' + k : k)]));
     return value;
@@ -86,14 +86,14 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   // Drawn in its own fixed layer above the page, so the component's layout is never touched.
   let outline = null;
   const layer = document.createElement('div');
-  layer.setAttribute('data-ce-outline', '');
+  layer.setAttribute('data-ra-outline', '');
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const red = '#f14c4c';
   function instancesOf(id) {
     // The outermost elements each instance renders: inner elements of the same component are skipped.
-    return [...document.querySelectorAll('[data-ce-id]')].filter(el => {
-      if (el.getAttribute('data-ce-id') !== id || layer.contains(el)) return false;
-      for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.getAttribute('data-ce-id') === id) return false;
+    return [...document.querySelectorAll('[data-ra-id]')].filter(el => {
+      if (el.getAttribute('data-ra-id') !== id || layer.contains(el)) return false;
+      for (let parent = el.parentElement; parent; parent = parent.parentElement) if (parent.getAttribute('data-ra-id') === id) return false;
       return true;
     });
   }
@@ -163,15 +163,15 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   hoverLabel.style.cssText = "position:absolute;left:-2px;bottom:100%;background:#2563eb;color:#fff;font:11px/18px -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;padding:0 6px;white-space:nowrap;border-radius:3px 3px 0 0";
   hover.append(hoverLabel);
   let pointer = null;
-  const markerAt = target => target instanceof Element && !layer.contains(target) && !hover.contains(target) ? target.closest('[data-ce-id]') : null;
-  const ownerRoot = el => { const id = el.getAttribute('data-ce-id'); for (let p = el.parentElement; p; p = p.parentElement) if (p.getAttribute('data-ce-id') === id) el = p; return el; };
+  const markerAt = target => target instanceof Element && !layer.contains(target) && !hover.contains(target) ? target.closest('[data-ra-id]') : null;
+  const ownerRoot = el => { const id = el.getAttribute('data-ra-id'); for (let p = el.parentElement; p; p = p.parentElement) if (p.getAttribute('data-ra-id') === id) el = p; return el; };
   function showHover(event) {
     const marker = event.altKey && pointer ? markerAt(document.elementFromPoint(pointer.x, pointer.y)) : null;
     const el = marker && (event.shiftKey ? marker : ownerRoot(marker));
     const box = el?.getBoundingClientRect();
     if (!box || (!box.width && !box.height)) { hover.style.display = 'none'; return; }
-    const line = event.shiftKey ? el.getAttribute('data-ce-element')?.match(/:(\d+):\d+$/)?.[1] : '';
-    hoverLabel.textContent = el.getAttribute('data-ce-id').split('#').pop() + (line ? ' · JSX line ' + line : '') + ' · click to open';
+    const line = event.shiftKey ? el.getAttribute('data-ra-element')?.match(/:(\d+):\d+$/)?.[1] : '';
+    hoverLabel.textContent = el.getAttribute('data-ra-id').split('#').pop() + (line ? ' · JSX line ' + line : '') + ' · click to open';
     hoverLabel.style.bottom = box.top >= 20 ? '100%' : 'auto';
     hoverLabel.style.top = box.top >= 20 ? 'auto' : '0';
     Object.assign(hover.style, { display: 'block', left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
@@ -186,7 +186,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
   document.addEventListener('pointerdown', event => { if (event.altKey && markerAt(event.target)) event.preventDefault(); }, true);
   document.addEventListener('click', event => {
     const marker = event.altKey ? markerAt(event.target) : null;
-    const source = marker?.getAttribute(event.shiftKey ? 'data-ce-element' : 'data-ce-source');
+    const source = marker?.getAttribute(event.shiftKey ? 'data-ra-element' : 'data-ra-source');
     if (!source || !source.startsWith('vscode://file/')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -196,7 +196,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
 
   // ---------- Variants: one card per value of a variant prop, laid out to fit ----------
   // view.mode 'single' renders the component once; 'grid' renders every value of variants[view.axis].
-  const viewKey = 'ce-preview-view:' + target;
+  const viewKey = 'ra-preview-view:' + target;
   let view = { mode: 'single', axis: 0 };
   try { const saved = JSON.parse(sessionStorage.getItem(viewKey) || 'null'); if (saved && (saved.mode === 'single' || saved.mode === 'grid')) view = { mode: saved.mode, axis: Number(saved.axis) || 0 }; } catch {}
   const GAP = 12;
@@ -225,7 +225,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
    * Rows are balanced, so four cards that fit three across become 2 × 2.
    */
   function columnsFor(grid, count) {
-    const contents = [...grid.querySelectorAll('[data-ce-variant-content]')];
+    const contents = [...grid.querySelectorAll('[data-ra-variant-content]')];
     for (const el of contents) el.style.maxWidth = 'none';
     const natural = Math.max(0, ...contents.map(el => el.getBoundingClientRect().width));
     for (const el of contents) el.style.maxWidth = '100%';
@@ -248,14 +248,14 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
       const late = setTimeout(measure, 400); // fonts, images and lazy content
       return () => { observer.disconnect(); clearTimeout(late); };
     }, [axis, props]);
-    return React.createElement('div', { ref, 'data-ce-variants': axis.prop, style: { display: 'grid', gap: GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } },
-      axis.values.map(value => React.createElement('section', { key: String(value), 'data-ce-variant': String(value), style: cardStyle },
+    return React.createElement('div', { ref, 'data-ra-variants': axis.prop, style: { display: 'grid', gap: GAP, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } },
+      axis.values.map(value => React.createElement('section', { key: String(value), 'data-ra-variant': String(value), style: cardStyle },
         React.createElement('div', { style: headStyle },
           React.createElement('span', { style: titleStyle, title: codeOf(axis, value) }, titleOf(axis, value)),
           React.createElement('button', { type: 'button', style: pickStyle, title: 'Show only this variant', 'aria-label': 'Show only ' + titleOf(axis, value),
             onClick: () => emit('variantPick', { prop: axis.prop, value }) }, '\u2197')),
         React.createElement('div', { style: bodyStyle },
-          React.createElement('div', { 'data-ce-variant-content': '', style: { width: 'max-content', maxWidth: '100%', minWidth: 0 } },
+          React.createElement('div', { 'data-ra-variant-content': '', style: { width: 'max-content', maxWidth: '100%', minWidth: 0 } },
             React.createElement(CardBoundary, null, React.createElement(React.Suspense, { fallback: null },
               React.createElement(Selected, materialize({ ...props, [axis.prop]: value }, '')))))),
         React.createElement('code', { style: codeStyle }, codeOf(axis, value)))));
@@ -274,7 +274,7 @@ function mountPreview(React, createRoot, Selected, generatedProps, Wrapper, targ
     setTimeout(() => {
       scheduleOutline();
       if (current !== revision) return;
-      const empty = !container.textContent.trim() && !container.querySelector('img,svg,canvas,video,input,textarea,select,iframe,button,[data-ce-placeholder]');
+      const empty = !container.textContent.trim() && !container.querySelector('img,svg,canvas,video,input,textarea,select,iframe,button,[data-ra-placeholder]');
       emit('rendered', { empty });
     }, 600);
   }

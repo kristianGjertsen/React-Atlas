@@ -21,15 +21,15 @@ function browser(platform = 'MacIntel', embedded = false) {
     getAttribute(key) { return this.attributes[key] ?? null; }
     appendChild(child) { this.children.push(child); child.parentElement = this; child.isConnected = true; }
     contains(child) { return this.children.includes(child); }
-    closest() { return this.getAttribute('data-ce-id') ? this : this.parentElement?.closest(); }
+    closest() { return this.getAttribute('data-ra-id') ? this : this.parentElement?.closest(); }
     getBoundingClientRect() { return { left: 10, top: 20, width: 100, height: 50 }; }
     scrollIntoView() {}
     getClientRects() { return [this.getBoundingClientRect()]; }
   }
   const component = new Element();
-  component.setAttribute('data-ce-id', 'src/Hero.tsx#Hero');
-  component.setAttribute('data-ce-source', 'vscode://file/tmp/src/Hero.tsx:7:17');
-  component.setAttribute('data-ce-element', 'vscode://file/tmp/src/Hero.tsx:12:5');
+  component.setAttribute('data-ra-id', 'src/Hero.tsx#Hero');
+  component.setAttribute('data-ra-source', 'vscode://file/tmp/src/Hero.tsx:7:17');
+  component.setAttribute('data-ra-element', 'vscode://file/tmp/src/Hero.tsx:12:5');
   const body = new Element();
   const document = {
     body, documentElement: body, readyState: 'complete', hidden: false,
@@ -87,13 +87,13 @@ test('standalone ignores Cmd/Ctrl and leaves unmarked elements and missing sourc
     assert.equal(b.fire('click', modifier).prevented, undefined);
   }
   assert.equal(b.fire('click', { altKey: true, target: b.document.body }).prevented, undefined);
-  b.component.setAttribute('data-ce-source', '');
+  b.component.setAttribute('data-ra-source', '');
   assert.equal(b.fire('click', { altKey: true }).prevented, undefined);
 });
 
 test('embedded inspector still sends selected component to the extension', () => {
   const b = browser('MacIntel', true);
-  b.fire('message', { source: b.window.parent, data: { channel: 'component-explorer-v1', type: 'inspect', enabled: true } });
+  b.fire('message', { source: b.window.parent, data: { channel: 'react-atlas-v1', type: 'inspect', enabled: true } });
   assert.equal(b.fire('click').prevented, true);
   assert.equal(b.messages.at(-1).type, 'selected');
   assert.equal(b.messages.at(-1).id, 'src/Hero.tsx#Hero');
@@ -130,7 +130,7 @@ test('top-left control disables all inspection and remains clickable with modifi
 
 test('component preview reports the rendered bounds, follows replacements, and reports missing components', () => {
   const b = browser('MacIntel', true);
-  b.fire('message', { source: b.window.parent, data: { channel: 'component-explorer-v1', type: 'preview', id: 'src/Hero.tsx#Hero' } });
+  b.fire('message', { source: b.window.parent, data: { channel: 'react-atlas-v1', type: 'preview', id: 'src/Hero.tsx#Hero' } });
   assert.equal(b.messages.at(-1).type, 'previewBounds');
   assert.equal(b.messages.at(-1).found, true);
   assert.equal(b.messages.at(-1).rect.width, 100);
@@ -140,7 +140,7 @@ test('component preview reports the rendered bounds, follows replacements, and r
   b.tick();
   assert.equal(b.messages.at(-1).rect.x, 30);
   assert.equal(b.messages.at(-1).rect.width, 200);
-  b.component.setAttribute('data-ce-id', 'src/Other.tsx#Other');
+  b.component.setAttribute('data-ra-id', 'src/Other.tsx#Other');
   b.tick();
   assert.equal(b.messages.at(-1).found, false);
 });

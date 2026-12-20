@@ -173,7 +173,7 @@ test('host graph messages from VS Code internal frames are accepted; previews an
   assert.equal(hostMessage({ source: internalFrame, data: message }, [preview]), message);
   assert.equal(hostMessage({ source: null, data: message }, [preview]), message);
   assert.equal(hostMessage({ source: preview, data: message }, [preview]), undefined);
-  assert.equal(hostMessage({ source: internalFrame, data: { ...message, channel: 'component-explorer-v1' } }, []), undefined);
+  assert.equal(hostMessage({ source: internalFrame, data: { ...message, channel: 'react-atlas-v1' } }, []), undefined);
   assert.equal(hostMessage({ source: null, data: { type: 'graph', graph: {} } }, []), undefined);
   assert.equal(hostMessage({ source: null, data: { type: 'error', message: 'Scan failed' } }, []).message, 'Scan failed');
 });
