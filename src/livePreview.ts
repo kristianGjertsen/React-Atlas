@@ -1,8 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { componentAt, previewServer, sourceLocation } from './previewTarget';
+import { componentAt, discoveredServer, sourceLocation } from './previewTarget';
 import { openReplacing } from './openReplacing';
 import { descendantsOf, isFollowMode, pageOf, routeOf, shouldSwitch, type FollowMode } from './previewFollow';
 import { createGraphStore, type GraphStore } from './graphStore';
@@ -32,9 +31,7 @@ const graphId = (target: Target) => path.relative(target.folder.uri.fsPath, targ
 const sameSource = (a?: Target, b?: Target) => !!a && !!b && a.file === b.file && a.name === b.name;
 const FOLLOW_KEY = 'reactAtlas.livePreview.follow';
 
-async function serverAt(root: string) {
-  try { return previewServer(JSON.parse(await readFile(path.join(root, 'node_modules/.cache/react-atlas/server.json'), 'utf8')), root); } catch { return; }
-}
+const serverAt = discoveredServer;
 
 export function registerLivePreview(context: vscode.ExtensionContext, graphs: GraphStore = createGraphStore(context), devServers?: DevServers) {
   let view: vscode.WebviewView | undefined;
@@ -269,11 +266,11 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
   }
 
   /** Reveals the preview where it already is, or opens it at the configured location. */
-  async function showSurface() {
+  async function showSurface(preserveFocus = false) {
     const existing = active();
     if (existing) { existing.reveal(); restart(); return; }
     const location = vscode.workspace.getConfiguration('reactAtlas').get<Location>('livePreview.location', 'panel');
-    if (location === 'panel') await vscode.commands.executeCommand(VIEW + '.focus');
+    if (location === 'panel') await vscode.commands.executeCommand(VIEW + '.focus', { preserveFocus });
     else await openFloating(location);
     restart();
   }
@@ -292,10 +289,42 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     await showSurface();
   }
 
+  /**
+   * A component selected in the map, shown in a preview that is already open and visible. It never opens or reveals
+   * the preview and keeps focus in the map. Locked keeps the preview; Page shows the page with the component outlined.
+   */
+  async function showSelection(file: string, name: string) {
+    const host = active();
+    if (!host?.visible || follow === 'locked' || !vscode.workspace.isTrusted) return;
+    const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+    if (!folder) return;
+    const request = ++revision;
+    const root = (await viteRoot(file, folder))?.root ?? folder.uri.fsPath;
+    const target: Target = { root, folder, file, name, id: path.relative(root, file).split(path.sep).join('/') + '#' + name };
+    let page: Target | undefined;
+    let pageId: string | undefined;
+    if (follow === 'page') {
+      const graph = await graphFor(folder);
+      const sameFolder = !!current && current.folder.uri.toString() === folder.uri.toString();
+      pageId = graph && pageOf(graph, graphId(target), sameFolder ? graphId(current!) : undefined);
+      page = pageId && pageId !== graphId(target) ? await targetFor(folder, pageId) : undefined;
+    }
+    if (request !== revision) return;
+    if (page) { current = page; editing = target; pageless = false; }
+    else { current = target; editing = undefined; pageless = follow === 'page' && !pageId; }
+    // The preview keeps the selection until the cursor moves to another component.
+    seenCursor = null;
+    forced = false;
+    schedule();
+  }
+
   async function moveToPanel() {
     floating?.dispose();
     await vscode.commands.executeCommand(VIEW + '.focus');
   }
+
+  // The terminal covered the preview while the server started. Focus stays where you are working.
+  devServers?.onReady(() => void showSurface(true));
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(VIEW, {
@@ -327,5 +356,5 @@ export function registerLivePreview(context: vscode.ExtensionContext, graphs: Gr
     vscode.commands.registerCommand('reactAtlas.previewToPanel', moveToPanel),
     { dispose() { clearTimeout(timer); clearInterval(poll); floating?.dispose(); } },
   );
-  return { previewComponent };
+  return { previewComponent, showSelection };
 }

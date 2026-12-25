@@ -34,6 +34,7 @@ function browser(platform = 'MacIntel', embedded = false) {
   const document = {
     body, documentElement: body, readyState: 'complete', hidden: false,
     createElement: () => { const el = new Element(); el.isConnected = false; return el; },
+    createElementNS: () => new Element(),
     querySelectorAll: () => [component],
     elementFromPoint: () => component,
     addEventListener: listen,
@@ -54,7 +55,7 @@ function browser(platform = 'MacIntel', embedded = false) {
     for (const handler of listeners.get(type) ?? []) handler(event);
     return event;
   }
-  return { tick: () => previewTick?.(), fire, window, component, document, messages, overlay: body.children[0], control: body.children[1] };
+  return { tick: () => previewTick?.(), fire, window, component, document, messages, overlay: body.children.find(el => el.getAttribute('aria-hidden')), control: body.children.find(el => el.getAttribute('data-ra-control')) };
 }
 
 for (const [platform, key] of [['MacIntel', 'altKey'], ['Win32', 'altKey']]) {
@@ -112,20 +113,24 @@ test('Option+Shift opens the exact JSX element line and release returns to compo
   assert.equal(b.window.location.href, 'vscode://file/tmp/src/Hero.tsx:7:17');
 });
 
-test('top-left control disables all inspection and remains clickable with modifiers held', () => {
+test('the corner icon starts small, expands and collapses, and its button turns inspection off and on', () => {
   const b = browser();
-  assert.equal(b.control.style.top, '8px');
-  assert.equal(b.control.style.left, '8px');
-  assert.equal(b.control.getAttribute('aria-pressed'), 'true');
-  assert.equal(b.fire('click', { target: b.control, altKey: true }).prevented, undefined);
-  b.control.onclick();
-  assert.equal(b.control.getAttribute('aria-pressed'), 'false');
-  b.fire('pointermove', { altKey: true, shiftKey: true });
+  const [icon, hint, toggle] = b.control.children;
+  assert.equal(hint.style.display, 'none');
+  assert.equal(toggle.style.display, 'none');
+  assert.equal(b.fire('click', { target: icon, altKey: true }).prevented, undefined);
+  icon.onclick();
+  assert.equal(hint.style.display, 'inline');
+  assert.equal(icon.getAttribute('aria-expanded'), 'true');
+  toggle.onclick();
+  assert.equal(toggle.textContent, 'Off');
+  b.fire('pointermove', { altKey: true });
   assert.equal(b.overlay.style.display, 'none');
-  assert.equal(b.fire('click', { altKey: true, shiftKey: true }).prevented, undefined);
-  b.control.onclick();
-  assert.equal(b.control.getAttribute('aria-pressed'), 'true');
+  assert.equal(b.fire('click', { altKey: true }).prevented, undefined);
+  toggle.onclick();
   assert.equal(b.fire('click', { altKey: true }).prevented, true);
+  icon.onclick();
+  assert.equal(hint.style.display, 'none');
 });
 
 test('component preview reports the rendered bounds, follows replacements, and reports missing components', () => {

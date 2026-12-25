@@ -159,3 +159,40 @@ test('opening files from Component Files replaces the last tab it opened, but ke
     assert.deepEqual(names(), ['b.tsx', 'd.tsx', 'a.tsx'], 'a file the user already had open stays open');
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('Delete asks first, then moves only the selected files to the trash and reports failures', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-delete-'));
+  try {
+    for (const name of ['a.tsx', 'b.tsx', 'c.tsx']) writeFileSync(path.join(root, name), '');
+    mkdirSync(path.join(root, 'folder'));
+    const fake = activate(root, memento());
+    const deleted = [], questions = [], errors = [];
+    let answer;
+    fake.api.window.showWarningMessage = async (message, options) => { questions.push([message, options]); return answer; };
+    fake.api.window.showErrorMessage = async message => { errors.push(message); };
+    fake.api.workspace.fs.delete = async (uri, options) => {
+      if (uri.fsPath.endsWith('c.tsx')) throw new Error('no access');
+      deleted.push([path.basename(uri.fsPath), options.useTrash]);
+    };
+    const nodes = await fake.view.treeDataProvider.getChildren();
+    const node = name => nodes.find(n => path.basename(n.uri.fsPath) === name);
+    const remove = fake.commands.get('reactAtlas.files.delete');
+
+    await remove(node('a.tsx'));
+    assert.equal(questions[0][0], "Delete 'a.tsx'?");
+    assert.equal(questions[0][1].modal, true);
+    assert.deepEqual(deleted, [], 'cancelling deletes nothing');
+
+    answer = 'Move to Trash';
+    await remove(node('folder'));
+    assert.equal(questions.length, 1, 'folders are never deleted');
+
+    await remove(node('a.tsx'), [node('a.tsx'), node('folder'), node('c.tsx')]);
+    assert.deepEqual(deleted, [['a.tsx', true]]);
+    assert.match(errors[0], /c\.tsx: no access/);
+
+    fake.view.selection = [node('b.tsx')];
+    await remove();
+    assert.deepEqual(deleted.at(-1), ['b.tsx', true]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

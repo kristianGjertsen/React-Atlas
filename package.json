@@ -2,7 +2,7 @@
   "name": "react-atlas-vscode",
   "displayName": "React-Atlas",
   "description": "Navigate React pages and component trees, order files by component flow, and preview components in isolation.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "Kristian-Gjertsen",
   "license": "MIT",
   "icon": "icons/marketplace.png",
@@ -123,6 +123,11 @@
       {
         "command": "reactAtlas.files.copyRelativePath",
         "title": "Copy Relative Path",
+        "category": "Component Files"
+      },
+      {
+        "command": "reactAtlas.files.delete",
+        "title": "Delete",
         "category": "Component Files"
       },
       {
@@ -295,6 +300,11 @@
           "command": "reactAtlas.files.copyRelativePath",
           "when": "view == reactAtlas.files",
           "group": "6_copypath@1"
+        },
+        {
+          "command": "reactAtlas.files.delete",
+          "when": "view == reactAtlas.files && viewItem =~ /^file/",
+          "group": "7_modification@1"
         }
       ],
       "commandPalette": [
@@ -320,6 +330,10 @@
         },
         {
           "command": "reactAtlas.files.copyRelativePath",
+          "when": "false"
+        },
+        {
+          "command": "reactAtlas.files.delete",
           "when": "false"
         },
         {
@@ -400,6 +414,12 @@
         "command": "reactAtlas.files.moveDown",
         "key": "alt+down",
         "when": "focusedView == reactAtlas.files"
+      },
+      {
+        "command": "reactAtlas.files.delete",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == reactAtlas.files && !inputFocus"
       }
     ]
   },

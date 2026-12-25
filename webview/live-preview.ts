@@ -384,7 +384,8 @@ window.addEventListener('message', event => {
   setStatus('connecting', 'Loading…');
   url = data.url;
   frame = document.createElement('iframe');
-  frame.title = `${data.name} preview`;
+  // A label, not a title: a title shows as a tooltip wherever the pointer rests on the preview.
+  frame.setAttribute('aria-label', `${data.name} preview`);
   frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
   frame.src = url;
   stage.prepend(frame);

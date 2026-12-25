@@ -99,7 +99,3 @@ export function classify(graph: ComponentGraph): Map<string, Info> {
 export const kindLabel: Record<Kind, string> = {
   root: 'App root', page: 'Page', layout: 'Layout', wrapper: 'Wrapper', utility: 'Utility', component: 'Component',
 };
-
-export function describe(component: Component, info: Info | undefined) {
-  return info ? kindLabel[info.kind] + (info.reason ? ' · ' + info.reason : '') : 'Component';
-}

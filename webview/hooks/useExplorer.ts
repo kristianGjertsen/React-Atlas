@@ -60,6 +60,13 @@ export function useExplorer() {
     return () => clearTimeout(timeout);
   }, [scanning]);
 
+  // A component selected in the map shows in an open Live Preview. Arrow keys move fast, so only where you stop counts.
+  useEffect(() => {
+    if (!selection || selection.from === 'reveal') return;
+    const timeout = setTimeout(() => vscode.postMessage({ type: 'selectComponent', id: selection.id }), 200);
+    return () => clearTimeout(timeout);
+  }, [selection]);
+
   function setMode(next: GraphMode) { setModeState(next); patchState({ mode: next }); }
   function setSidebarWidth(next: number, save = true) { setSidebarWidthState(next); if (save) patchState({ sidebarWidth: next }); }
   function setSidebarHidden(next: boolean) { setSidebarHiddenState(next); patchState({ sidebarHidden: next }); }

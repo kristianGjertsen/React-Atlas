@@ -306,6 +306,23 @@ class FileOrderProvider implements vscode.TreeDataProvider<FileNode>, vscode.Tre
   }
 }
 
+/** Moves files to the trash after a confirmation. Folders are left alone. */
+async function deleteFiles(nodes: readonly FileNode[]) {
+  const files = nodes.filter(node => !node.folder);
+  if (!files.length) return;
+  const question = files.length === 1 ? `Delete '${nameOf(files[0].uri)}'?` : `Delete ${files.length} files?`;
+  const names = files.slice(0, 10).map(node => relativeTo(node.workspace, node.uri));
+  if (files.length > names.length) names.push(`and ${files.length - names.length} more`);
+  const choice = await vscode.window.showWarningMessage(question, { modal: true, detail: names.join('\n') + '\n\nYou can restore from the Trash.' }, 'Move to Trash');
+  if (choice !== 'Move to Trash') return;
+  const failed: string[] = [];
+  for (const { uri } of files) {
+    try { await vscode.workspace.fs.delete(uri, { useTrash: true }); }
+    catch (error) { failed.push(`${nameOf(uri)}: ${error instanceof Error ? error.message : String(error)}`); }
+  }
+  if (failed.length) void vscode.window.showErrorMessage('Could not delete ' + failed.join('; '));
+}
+
 export function registerFileExplorer(context: vscode.ExtensionContext) {
   const provider = new FileOrderProvider(context.workspaceState, context.extensionUri);
   const view = vscode.window.createTreeView(VIEW, { treeDataProvider: provider, dragAndDropController: provider, canSelectMany: true, showCollapseAll: true });
@@ -372,6 +389,11 @@ export function registerFileExplorer(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('reactAtlas.files.revealInExplorer', (node?: FileNode) => {
       const n = selected(node);
       if (n) return vscode.commands.executeCommand('revealInExplorer', n.uri);
+    }),
+    // The context menu passes the clicked item and the whole selection; the keyboard shortcut passes neither.
+    vscode.commands.registerCommand('reactAtlas.files.delete', async (node?: FileNode, nodes?: FileNode[]) => {
+      await deleteFiles(nodes?.length ? nodes : node ? [node] : view.selection);
+      provider.refresh();
     }),
     vscode.commands.registerCommand('reactAtlas.files.copyRelativePath', (node?: FileNode) => {
       const n = selected(node);

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { readlink } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { discoveredServer } from './previewTarget';
 import { execFile } from 'node:child_process';
 import { CONFIG_NAMES, SCAN_GLOB, configAbove, packageManagerFor, projectAt, viteServersIn, type ProcessInfo, type ViteProject } from './viteProject';
 import { SCAN_EXCLUDE } from './scan';
@@ -14,6 +14,8 @@ export interface DevServerStatus {
 export interface DevServers {
   status(file: string | undefined): Promise<DevServerStatus>;
   act(kind: unknown, config: unknown): Promise<void>;
+  /** Called when a dev server React Atlas started answers with Live Preview. */
+  onReady(listener: () => void): void;
 }
 
 const folderOf = (file: string) => vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
@@ -41,7 +43,7 @@ async function processes(): Promise<ProcessInfo[]> {
 }
 
 /** The plugin's discovery file exists while a dev server with Live Preview runs for the project. */
-const running = (project: ViteProject) => existsSync(path.join(project.root, 'node_modules/.cache/react-atlas/server.json'));
+const running = async (project: ViteProject) => !!await discoveredServer(project.root);
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 async function stop(pids: number[]) {
@@ -53,6 +55,8 @@ async function stop(pids: number[]) {
 export function registerDevServers(context: vscode.ExtensionContext): DevServers {
   /** Terminals React Atlas started a dev server in, per vite.config. */
   const terminals = new Map<string, vscode.Terminal>();
+  const readyListeners: (() => void)[] = [];
+  let disposed = false;
   const launcher = vscode.Uri.joinPath(context.extensionUri, 'dist', 'runtime', 'start-dev.mjs').fsPath;
 
   function projectFor(config: string) {
@@ -65,7 +69,7 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
   async function start(project: ViteProject) {
     if (!vscode.workspace.isTrusted) { void vscode.window.showWarningMessage('Trust this workspace before React Atlas starts its dev server.'); return; }
     const existing = terminals.get(project.config);
-    if (running(project)) {
+    if (await running(project)) {
       existing?.show(true);
       void vscode.window.showInformationMessage(`The dev server for ${project.name} already runs with Live Preview.`);
       return;
@@ -91,6 +95,16 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
     // plugin added, through the shell so the project's usual Node version (nvm, Volta, PATH) is used.
     if (project.inConfig) terminal.sendText(project.devScript ? `${managerFor(project)} run dev` : 'npx vite');
     else terminal.sendText(`node ${quote(launcher)} ${quote(project.root)}`);
+    void waitUntilReady(project, terminal);
+  }
+
+  /** The terminal stays in view while the server starts. If it fails or is closed, nothing takes its place. */
+  async function waitUntilReady(project: ViteProject, terminal: vscode.Terminal) {
+    for (let waited = 0; waited < 120_000; waited += 500) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      if (disposed || terminals.get(project.config) !== terminal) return;
+      if (await running(project)) { readyListeners.forEach(listener => listener()); return; }
+    }
   }
 
   async function pick(): Promise<ViteProject | undefined> {
@@ -113,6 +127,7 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
   }
 
   context.subscriptions.push(
+    { dispose() { disposed = true; } },
     vscode.window.onDidCloseTerminal(closed => { for (const [config, terminal] of terminals) if (terminal === closed) terminals.delete(config); }),
     vscode.commands.registerCommand('reactAtlas.startDevServer', async () => {
       const project = await pick();
@@ -122,6 +137,7 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
   );
 
   return {
+    onReady(listener) { readyListeners.push(listener); },
     async status(file) {
       const folder = file ? folderOf(file) : undefined;
       const config = file && folder ? configAbove(file, folder.uri.fsPath) : undefined;

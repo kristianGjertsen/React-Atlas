@@ -115,13 +115,19 @@ export function analyzeProject(root: string, files: string[], truncated = false)
     return symbol;
   };
 
+  const isJsx = (node: ts.Node): node is ts.JsxOpeningElement | ts.JsxSelfClosingElement => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
+  const isTagName = (node: ts.Node) => !!node.parent && (ts.isJsxOpeningElement(node.parent) || ts.isJsxSelfClosingElement(node.parent) || ts.isJsxClosingElement(node.parent)) && node.parent.tagName === node;
+  /** A component named as a value, not as a JSX tag: `{ '/': HomePage }`, `Component: HomePage`, `?? NotFound`. */
+  const componentValue = (node: ts.Node) => ts.isIdentifier(node) && componentPattern.test(node.text) && !isTagName(node) ? resolve(node) : undefined;
+
   /**
-   * JSX outside every component, in a module-level variable or helper function: route tables such as
-   * `const pages = { '/': <Home /> }`, `const routes = [{ path, element: <Home /> }]` or
-   * `const router = createBrowserRouter(routes)`. A component that refers to one renders its elements,
-   * also through other module-level variables and across files.
+   * What a module-level variable or helper function holds for rendering, outside every component: route tables
+   * such as `const pages = { '/': <Home /> }`, `const routes = { '/': Home }`, `const routes = [{ path, element: <Home /> }]`
+   * or `const router = createBrowserRouter(routes)`. A component that refers to one renders what it holds, also
+   * through other module-level variables and across files.
    */
-  interface Detached { elements: { node: ts.JsxOpeningElement | ts.JsxSelfClosingElement; source: ts.SourceFile }[]; refs: Set<ts.Symbol> }
+  interface Rendered { node: ts.Node; source: ts.SourceFile }
+  interface Detached { elements: Rendered[]; refs: Set<ts.Symbol> }
   const detached = new Map<ts.Symbol, Detached>();
   const detachedNames = new Set<string>();
   for (const source of sources) {
@@ -137,7 +143,7 @@ export function analyzeProject(root: string, files: string[], truncated = false)
         const entry: Detached = { elements: [], refs: new Set() };
         const walk = (node: ts.Node) => {
           if (definitions.has(node)) return; // a component's own JSX belongs to that component
-          if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) entry.elements.push({ node, source });
+          if (isJsx(node) || componentValue(node)) entry.elements.push({ node, source });
           else if (ts.isIdentifier(node) && node.text !== (declaration.name as ts.Identifier).text) {
             const referenced = symbolOf(node);
             if (referenced) entry.refs.add(referenced);
@@ -156,33 +162,69 @@ export function analyzeProject(root: string, files: string[], truncated = false)
     seen.add(symbol);
     return [...entry.elements, ...[...entry.refs].flatMap(ref => detachedElements(ref, seen))];
   }
-  /** The route of an element in a table keyed by path: `{ '/kontakt': <ContactPage /> }`. */
-  function keyedRoute(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement): string | undefined {
-    let parent = (ts.isJsxSelfClosingElement(node) ? node : node.parent).parent;
+  /** The route of an element or component in a table keyed by path: `{ '/kontakt': <ContactPage /> }` or `{ '/kontakt': ContactPage }`. */
+  function keyedRoute(node: ts.Node): string | undefined {
+    let parent = (isJsx(node) && ts.isJsxOpeningElement(node) ? node.parent : node).parent;
     while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent))) parent = parent.parent;
     if (!parent || !ts.isPropertyAssignment(parent)) return undefined;
     const key = ts.isStringLiteral(parent.name) || ts.isNoSubstitutionTemplateLiteral(parent.name) ? parent.name.text : undefined;
     return key !== undefined && /^[/*]/.test(key) ? key : undefined;
   }
+  /**
+   * What a local variable rendered as a tag can hold: `const Page = routes[path] ?? NotFound`, then `<Page />`.
+   * Module-level tables it reads from are listed too, so they count where the tag renders.
+   */
+  function heldComponents(tag: ts.JsxTagNameExpression): { found: Rendered[]; tables: ts.Symbol[] } {
+    const found: Rendered[] = [];
+    const tables: ts.Symbol[] = [];
+    const seen = new Set<ts.Symbol>();
+    const follow = (symbol: ts.Symbol | undefined) => {
+      if (!symbol || seen.has(symbol)) return;
+      seen.add(symbol);
+      if (detached.has(symbol)) { tables.push(symbol); found.push(...detachedElements(symbol)); return; }
+      const declaration = symbol.valueDeclaration;
+      if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer || definitions.has(declaration)) return;
+      const walk = (node: ts.Node) => {
+        if (definitions.has(node)) return;
+        if (componentValue(node)) found.push({ node, source: declaration.getSourceFile() });
+        else if (ts.isIdentifier(node) && !isTagName(node)) follow(symbolOf(node));
+        ts.forEachChild(node, walk);
+      };
+      walk(declaration.initializer);
+    };
+    if (ts.isIdentifier(tag)) follow(symbolOf(tag));
+    return { found, tables };
+  }
 
   const connections: Connection[] = [];
   const stats = (component: Component) => component.renders ??= { children: false, outlet: false, host: 0, jsx: 0 };
   /** Each module-level table counts once per component that refers to it. */
-  const usedTables = new Set<string>();
+  const usedTables = new Map<ts.Symbol, Set<string>>();
+  const useTable = (symbol: ts.Symbol, owner: Component) => {
+    const owners = usedTables.get(symbol) ?? usedTables.set(symbol, new Set()).get(symbol)!;
+    if (owners.has(owner.id)) return false;
+    owners.add(owner.id);
+    return true;
+  };
+  /** Tables read by a tag variable count where the tag renders, not where they are read. */
+  function claimTagTables(node: ts.Node, owner: Component) {
+    if (isJsx(node) && !resolve(node.tagName)) for (const table of heldComponents(node.tagName).tables) useTable(table, owner);
+    ts.forEachChild(node, child => { if (!definitions.has(child)) claimTagTables(child, owner); });
+  }
   function visitUsages(source: ts.SourceFile, node: ts.Node, owner?: Component, ownerNode?: ts.Node) {
-    if (definitions.has(node)) { owner = definitions.get(node); ownerNode = node; }
+    if (definitions.has(node)) { owner = definitions.get(node); ownerNode = node; claimTagTables(node, owner!); }
     if (owner && ts.isIdentifier(node) && detachedNames.has(node.text)) {
       const symbol = symbolOf(node);
-      if (symbol && detached.has(symbol) && !usedTables.has(owner.id + '>' + node.text)) {
-        usedTables.add(owner.id + '>' + node.text);
+      if (symbol && detached.has(symbol) && useTable(symbol, owner)) {
         const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
         for (const element of detachedElements(symbol)) {
           const renders = stats(owner);
           renders.jsx++;
-          if (/^[a-z]/.test(element.node.tagName.getText(element.source))) renders.host++;
-          const target = resolve(element.node.tagName);
+          const jsx = isJsx(element.node) ? element.node : undefined;
+          if (jsx && /^[a-z]/.test(jsx.tagName.getText(element.source))) renders.host++;
+          const target = jsx ? resolve(jsx.tagName) : componentValue(element.node);
           if (!target || target.id === owner.id) continue;
-          const route = routeOf(element.node, element.source) ?? keyedRoute(element.node);
+          const route = (jsx ? routeOf(jsx, element.source) : valueRoute(element.node, element.source)) ?? keyedRoute(element.node);
           connections.push({ id: owner.id + ':' + node.getStart(source) + ':' + element.source.fileName + ':' + element.node.getStart(element.source),
             from: owner.id, to: target.id, line: pos.line + 1, order: node.getStart(source), ...(route !== undefined ? { route } : {}) });
         }
@@ -195,11 +237,21 @@ export function analyzeProject(root: string, files: string[], truncated = false)
       if (/^[a-z]/.test(tag)) renders.host++;
       if (tag === 'Outlet' || tag.endsWith('.Outlet')) renders.outlet = true;
       const target = resolve(node.tagName);
+      const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
       if (target) {
-        const pos = source.getLineAndCharacterOfPosition(node.getStart(source));
         const route = routeOf(node, source);
         const outer = isOutermost(node, ownerNode);
         connections.push({ id: owner.id + ':' + node.getStart(source), from: owner.id, to: target.id, line: pos.line + 1, order: node.getStart(source), ...(route !== undefined ? { route } : {}), ...(outer ? { outer } : {}) });
+      } else {
+        // A tag that is a variable holding a component: every component it can hold renders here.
+        for (const held of heldComponents(node.tagName).found) {
+          const jsx = isJsx(held.node) ? held.node : undefined;
+          const component = jsx ? resolve(jsx.tagName) : componentValue(held.node);
+          if (!component || component.id === owner.id) continue;
+          const route = (jsx ? routeOf(jsx, held.source) : valueRoute(held.node, held.source)) ?? keyedRoute(held.node);
+          connections.push({ id: owner.id + ':' + node.getStart(source) + ':' + held.node.getStart(held.source), from: owner.id, to: component.id,
+            line: pos.line + 1, order: node.getStart(source), ...(route !== undefined ? { route } : {}) });
+        }
       }
     }
     // `{children}` or `{props.children}` rendered in JSX: the component wraps what it is given.
@@ -227,6 +279,12 @@ export function analyzeProject(root: string, files: string[], truncated = false)
       const index = element.attributes.properties.some(p => ts.isJsxAttribute(p) && p.name.getText(source) === 'index');
       return path?.initializer && ts.isStringLiteral(path.initializer) ? path.initializer.text : index ? '' : '*';
     }
+    return valueRoute(container, source);
+  }
+  /** Routing information for a value in a route object: `{ path: '…', element: <X/> }` or `{ path: '…', Component: X }`. */
+  function valueRoute(node: ts.Node, source: ts.SourceFile): string | undefined {
+    let parent = node.parent;
+    while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || ts.isSatisfiesExpression(parent))) parent = parent.parent;
     if (parent && ts.isPropertyAssignment(parent) && /^(element|Component|component)$/.test(parent.name.getText(source)) && ts.isObjectLiteralExpression(parent.parent)) {
       const path = parent.parent.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText(source) === 'path') as ts.PropertyAssignment | undefined;
       const index = parent.parent.properties.some(p => p.name?.getText(source) === 'index');

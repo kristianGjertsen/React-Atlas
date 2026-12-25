@@ -1,5 +1,6 @@
 import ts from 'typescript';
 import * as path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { componentName, componentPattern } from './componentSyntax';
 
 export function componentAt(source: string, file: string, root: string, offset: number) {
@@ -32,15 +33,30 @@ export function componentsIn(source: string, file: string): { name: string; star
   return [...found].map(([name, start]) => ({ name, start }));
 }
 
-export function previewServer(value: unknown, root: string): string | undefined {
+/** Whether a process runs. EPERM means it runs as another user. */
+export function processAlive(pid: number) {
+  try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; }
+}
+
+/**
+ * The dev server URL from the plugin's discovery file. A file left behind by a server that was killed is ignored:
+ * its process no longer runs.
+ */
+export function previewServer(value: unknown, root: string, alive: (pid: number) => boolean = processAlive): string | undefined {
   if (!value || typeof value !== 'object') return;
-  const record = value as { root?: unknown; url?: unknown };
+  const record = value as { root?: unknown; url?: unknown; pid?: unknown };
   if (record.root !== root || typeof record.url !== 'string') return;
+  if (typeof record.pid !== 'number' || !Number.isInteger(record.pid) || record.pid <= 0 || !alive(record.pid)) return;
   try {
     const url = new URL(record.url);
     if (!['http:', 'https:'].includes(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || url.username || url.password) return;
     return url.toString();
   } catch { return; }
+}
+
+/** The running dev server with Live Preview for a Vite root, from its discovery file. */
+export async function discoveredServer(root: string) {
+  try { return previewServer(JSON.parse(await readFile(path.join(root, 'node_modules/.cache/react-atlas/server.json'), 'utf8')), root); } catch { return; }
 }
 
 /**

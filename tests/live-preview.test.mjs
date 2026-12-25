@@ -28,9 +28,18 @@ test('preview follows the component at the cursor, including multiple definition
 
 test('server discovery validates the project and allows only local HTTP(S)', () => {
   const root = '/project';
-  assert.equal(previewServer({ root, url: 'http://localhost:5174/' }, root), 'http://localhost:5174/');
-  for (const url of ['https://example.com', 'http://user:password@localhost:5173/', 'file:///tmp/test']) assert.equal(previewServer({ root, url }, root), undefined);
-  assert.equal(previewServer({ root: '/other', url: 'http://localhost:5173' }, root), undefined);
+  const pid = process.pid;
+  assert.equal(previewServer({ root, url: 'http://localhost:5174/', pid }, root), 'http://localhost:5174/');
+  for (const url of ['https://example.com', 'http://user:password@localhost:5173/', 'file:///tmp/test']) assert.equal(previewServer({ root, url, pid }, root), undefined);
+  assert.equal(previewServer({ root: '/other', url: 'http://localhost:5173', pid }, root), undefined);
+});
+
+test('a discovery file left by a server that was killed is ignored', () => {
+  const root = '/project';
+  const url = 'http://localhost:5173/';
+  assert.equal(previewServer({ root, url, pid: 4242 }, root, () => false), undefined, 'its process no longer runs');
+  assert.equal(previewServer({ root, url }, root), undefined, 'written before servers recorded their process');
+  assert.equal(previewServer({ root, url, pid: 4242 }, root, () => true), url);
 });
 
 test('Vite publishes its actual port and removes discovery on shutdown', () => {
@@ -44,6 +53,7 @@ test('Vite publishes its actual port and removes discovery on shutdown', () => {
     const record = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(record.root, root);
     assert.equal(record.url, 'http://localhost:5199/app/');
+    assert.equal(record.pid, process.pid);
     httpServer.emit('close');
     assert.equal(existsSync(file), false);
   } finally { rmSync(root, { recursive: true, force: true }); }

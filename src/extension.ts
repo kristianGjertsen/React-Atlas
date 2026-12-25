@@ -13,7 +13,7 @@ const EMPTY: ComponentGraph = { components: [], connections: [], roots: [], scan
 let panel: vscode.WebviewPanel | undefined;
 /** Selects the components of a file in the open map; set while the map is open. */
 let revealInPanel: ((file: vscode.Uri, component?: string) => void) | undefined;
-type Preview = (file: string, name: string) => Promise<void>;
+type Preview = ReturnType<typeof registerLivePreview>;
 
 /** The file a menu passed: a Uri from the Explorer or an editor tab, or a node from Component Files. */
 function fileArgument(target: unknown): vscode.Uri | undefined {
@@ -29,17 +29,17 @@ export function activate(context: vscode.ExtensionContext) {
   registerFileExplorer(context);
   registerCodeLens(context, graphs, livePreview.previewComponent);
   context.subscriptions.push(
-    vscode.commands.registerCommand('reactAtlas.open', () => openExplorer(context, graphs, livePreview.previewComponent)),
+    vscode.commands.registerCommand('reactAtlas.open', () => openExplorer(context, graphs, livePreview)),
     // CodeLens passes the component's name too; the Explorer passes the selected files there instead.
     vscode.commands.registerCommand('reactAtlas.revealInMap', (target?: unknown, component?: unknown) => {
       const file = fileArgument(target);
-      if (file) return openExplorer(context, graphs, livePreview.previewComponent, file, typeof component === 'string' ? component : undefined);
+      if (file) return openExplorer(context, graphs, livePreview, file, typeof component === 'string' ? component : undefined);
     }),
   );
 }
 export function deactivate() { panel?.dispose(); }
 
-async function openExplorer(context: vscode.ExtensionContext, graphs: GraphStore, previewComponent: Preview, reveal?: vscode.Uri, component?: string) {
+async function openExplorer(context: vscode.ExtensionContext, graphs: GraphStore, preview: Preview, reveal?: vscode.Uri, component?: string) {
   if (panel) { panel.reveal(); if (reveal) revealInPanel?.(reveal, component); return; }
   const active = reveal ?? vscode.window.activeTextEditor?.document.uri;
   const workspace = (active && vscode.workspace.getWorkspaceFolder(active)) || vscode.workspace.workspaceFolders?.[0];
@@ -117,14 +117,15 @@ async function openExplorer(context: vscode.ExtensionContext, graphs: GraphStore
       await scan();
     } else if (msg.type === 'refresh') {
       await scan(true);
-    } else if ((msg.type === 'openComponent' || msg.type === 'previewComponent') && typeof msg.id === 'string') {
+    } else if ((msg.type === 'openComponent' || msg.type === 'previewComponent' || msg.type === 'selectComponent') && typeof msg.id === 'string') {
       // Only verified component definitions from this workspace can be opened or previewed.
       const component = graph.components.find(c => c.id === msg.id);
       if (!component) return;
       const file = vscode.Uri.file(path.resolve(workspace!.uri.fsPath, component.file));
       try {
         // The eye previews the component without opening it in the editor, so the map stays in view.
-        if (msg.type === 'previewComponent') { await previewComponent(file.fsPath, component.name); return; }
+        if (msg.type === 'previewComponent') { await preview.previewComponent(file.fsPath, component.name); return; }
+        if (msg.type === 'selectComponent') { await preview.showSelection(file.fsPath, component.name); return; }
         const position = new vscode.Position(component.line - 1, component.column - 1);
         await openReplacing(file, { viewColumn: vscode.ViewColumn.Active, preserveFocus: false, selection: new vscode.Range(position, position) });
       } catch (error) { post({ type: 'error', message: String(error) }); }

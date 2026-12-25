@@ -54,15 +54,12 @@
 .map-node.twin { outline: 1px dashed var(--accent); outline-offset: 2px; }
 .map-node.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
-/* Hover card: file, classification, usage and actions */
-.node-card { display: none; position: absolute; left: -1px; top: calc(100% + 4px); z-index: 10; min-width: 220px; max-width: 360px; padding: 6px 8px; border-radius: 4px; cursor: default; white-space: normal; font-weight: normal; font-style: normal; font-size: 12px; text-align: left;
-  color: var(--vscode-editorHoverWidget-foreground, var(--fg)); background: var(--vscode-editorHoverWidget-background, var(--panel)); border: 1px solid var(--vscode-editorHoverWidget-border, var(--line)); box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0006); }
-.map-node:hover .node-card { display: block; animation: card-in .12s .35s both; }
-@keyframes card-in { from { opacity: 0; } to { opacity: 1; } }
-.card-title { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
-.card-line { color: var(--muted-fg); line-height: 1.45; overflow-wrap: anywhere; }
-.card-line.mono, .mono { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; }
-.card-actions { display: flex; gap: 2px; margin-top: 4px; }
+/* Actions under a node. The delay keeps them out of the way while the pointer only passes over the graph. */
+.node-actions { visibility: hidden; position: absolute; left: -1px; top: calc(100% + 1px); z-index: 10; display: flex; gap: 2px; padding: 1px; border-radius: 4px; cursor: default;
+  color: var(--fg); background: var(--node-bg); border: 1px solid var(--node-border); box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0006); }
+.map-node:hover .node-actions { visibility: visible; transition: visibility 0s .35s; }
+/* An invisible bridge over the gap above the actions: moving the pointer from the node to them keeps them open. */
+.node-actions::before { content: ''; position: absolute; left: -1px; right: -1px; bottom: 100%; height: 4px; }
 
 /* Semantic zoom: drop secondary detail first, keep the architecture readable */
 .zoom-mid .map-node .badge.repeat, .zoom-mid .map-node.kind-component .kind, .zoom-mid .map-node .toggle[aria-expanded="true"] { display: none; }

@@ -100,6 +100,32 @@ test('routes kept in module-level tables: keyed maps, route arrays, routers and 
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a table of components rendered through a variable tag: routes[path] ?? NotFound', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ra-tag-'));
+  try {
+    mkdirSync(path.join(root, 'src'));
+    const pages = path.join(root, 'src', 'pages.tsx');
+    const app = path.join(root, 'src', 'App.tsx');
+    writeFileSync(pages, 'export default function HomePage() { return <main />; }\nexport function ContactPage() { return <main />; }\nexport function AdminPage() { return <main />; }');
+    writeFileSync(app, `
+      import HomePage, { ContactPage, AdminPage } from './pages';
+      const routes = { '/': HomePage, '/kontakt': ContactPage };
+      const admin = [{ path: '/admin', Component: AdminPage }];
+      function NotFound() { return <p />; }
+      function Header() { return <header />; }
+      export function App() {
+        const Page = routes[location.pathname] ?? NotFound;
+        const Admin = admin[0].Component;
+        return <div><Header /><main><Page /></main><Admin /></div>;
+      }
+    `);
+    const graph = analyzeProject(root, [pages, app]);
+    const edges = graph.connections.filter(c => c.from.endsWith('#App')).sort((a, b) => a.order - b.order).map(c => c.to.split('#')[1] + (c.route !== undefined ? ' ' + c.route : ''));
+    assert.deepEqual(edges, ['Header', 'HomePage /', 'ContactPage /kontakt', 'NotFound', 'AdminPage /admin'], 'in render order, with routes');
+    assert.deepEqual(graph.roots.map(id => id.split('#')[1]), ['App']);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('rescans reuse unchanged files but see every change on disk', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'component-rescan-'));
   try {

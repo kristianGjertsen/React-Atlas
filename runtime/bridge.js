@@ -3,7 +3,6 @@
   if (window.__reactAtlasActive) return;
   window.__reactAtlasActive = true;
   const embedded = window.parent !== window;
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
   let modifier = false;
   let exact = false;
   let enabled = true;
@@ -35,30 +34,48 @@
   const label = document.createElement('span');
   Object.assign(label.style, { position: 'absolute', top: '0', left: '0', background: '#2563eb', color: '#fff', font: '11px system-ui', padding: '4px 7px', whiteSpace: 'nowrap' });
   overlay.appendChild(label);
-  const control = document.createElement('button');
-  control.type = 'button';
+  // A small icon in the corner. Clicking it shows or hides the shortcuts and the on/off button.
+  let expanded = false;
+  const key = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Option' : 'Alt';
+  const control = document.createElement('div');
   control.setAttribute('data-ra-control', 'true');
   Object.assign(control.style, {
-    all: 'initial', position: 'fixed', top: '8px', left: '8px', zIndex: '2147483647',
-    padding: '7px 10px', border: '1px solid #526078', borderRadius: '6px',
-    background: '#172033', color: '#fff', font: '11px/1.4 system-ui, sans-serif',
-    cursor: 'pointer', boxShadow: '0 2px 8px #0003', pointerEvents: 'auto',
+    all: 'initial', position: 'fixed', top: '4px', left: '4px', zIndex: '2147483647', display: 'flex', alignItems: 'center',
+    borderRadius: '5px', background: '#172033', color: '#fff', font: '11px/1.4 system-ui, sans-serif', pointerEvents: 'auto',
   });
+  const icon = document.createElement('button');
+  icon.type = 'button';
+  Object.assign(icon.style, { all: 'initial', display: 'grid', placeItems: 'center', width: '20px', height: '20px', color: '#fff', cursor: 'pointer' });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [name, value] of Object.entries({ viewBox: '0 0 16 16', width: '12', height: '12', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'stroke-linecap': 'round', 'aria-hidden': 'true' })) svg.setAttribute(name, value);
+  const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  shape.setAttribute('d', 'M8 1v3M8 12v3M1 8h3M12 8h3M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0');
+  svg.appendChild(shape);
+  icon.appendChild(svg);
+  const hint = document.createElement('span');
+  hint.textContent = `${key} + click: component · + Shift: element`;
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  Object.assign(toggle.style, { all: 'initial', margin: '0 4px 0 8px', padding: '0 6px', borderRadius: '3px', background: '#33415c', color: '#fff', font: '11px/16px system-ui, sans-serif', cursor: 'pointer' });
+  for (const child of [icon, hint, toggle]) control.appendChild(child);
   function updateControl() {
-    const key = isMac ? 'Option' : 'Alt';
-    control.textContent = enabled ? `Inspector on · ${key} + click · + Shift: element` : 'Inspector off · click to enable';
-    control.setAttribute('aria-pressed', String(enabled));
-    control.setAttribute('aria-label', enabled ? 'Turn component inspection off' : 'Turn component inspection on');
-    control.title = `Toggle inspection. ${key}-click: component definition. ${key}+Shift-click: element JSX line.`;
+    control.style.opacity = expanded ? '1' : enabled ? '.6' : '.3';
+    hint.style.display = toggle.style.display = expanded ? 'inline' : 'none';
+    icon.setAttribute('aria-expanded', String(expanded));
+    icon.setAttribute('aria-label', expanded ? 'Hide React Atlas inspector' : 'Show React Atlas inspector');
+    toggle.textContent = enabled ? 'On' : 'Off';
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggle.setAttribute('aria-label', 'Component inspection');
   }
-  control.onclick = () => {
+  icon.onclick = () => { expanded = !expanded; updateControl(); };
+  toggle.onclick = () => {
     enabled = !enabled;
     try { sessionStorage.setItem('react-atlas-enabled', String(enabled)); } catch {}
     hovered = null; selected = ''; updateControl(); redraw();
   };
   function mount() {
-    if (!overlay.isConnected) document.body?.appendChild(overlay);
     if (!control.isConnected) document.body?.appendChild(control);
+    if (!overlay.isConnected) document.body?.appendChild(overlay);
   }
   function emit(type, data = {}) { if (embedded) window.parent.postMessage({ channel, type, ...data }, '*'); }
   function markers() { return [...document.querySelectorAll('[data-ra-id]')]; }
@@ -69,7 +86,7 @@
     for (let p = el.parentElement; p; p = p.parentElement) if (p.getAttribute('data-ra-id') === id) return true;
     return false;
   }
-  function markerFor(target) { return target instanceof Element && target !== control && !control.contains(target) ? target.closest('[data-ra-id]') : null; }
+  function markerFor(target) { return target instanceof Element && !control.contains(target) ? target.closest('[data-ra-id]') : null; }
   function ownerRoot(el) {
     const id = el.getAttribute('data-ra-id');
     for (let p = el.parentElement; p; p = p.parentElement) if (p.getAttribute('data-ra-id') === id) el = p;
@@ -175,7 +192,7 @@
     updateControl(); mount();
     const observer = new MutationObserver(records => {
       // Ignore changes caused by our own overlay.
-      if (records.some(r => r.target !== overlay && !overlay.contains(r.target) && r.target !== control && !control.contains(r.target))) schedule();
+      if (records.some(r => r.target !== overlay && !overlay.contains(r.target) && !control.contains(r.target))) schedule();
     });
     if (document.body) observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ra-id', 'class', 'style'] });
     emit('ready'); inventory();

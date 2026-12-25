@@ -71,7 +71,7 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
   };
   for (const [file, text] of Object.entries(sources)) { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), text); }
   mkdirSync(path.join(root, 'node_modules/.cache/react-atlas'), { recursive: true });
-  writeFileSync(path.join(root, 'node_modules/.cache/react-atlas/server.json'), JSON.stringify({ root, url: 'http://localhost:5199/' }));
+  writeFileSync(path.join(root, 'node_modules/.cache/react-atlas/server.json'), JSON.stringify({ root, url: 'http://localhost:5199/', pid: process.pid }));
 
   const disposable = { dispose() {} };
   const uri = fsPath => ({ scheme: 'file', fsPath, toString: () => 'file://' + fsPath });
@@ -109,7 +109,7 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
       },
     };
     const module = { exports: {} };
-    vm.runInNewContext(bundle, { module, exports: module.exports, require: name => name === 'vscode' ? api : require(name), setTimeout, clearTimeout, setInterval, clearInterval, URL });
+    vm.runInNewContext(bundle, { module, exports: module.exports, require: name => name === 'vscode' ? api : require(name), setTimeout, clearTimeout, setInterval, clearInterval, URL, process });
     const live = module.exports.registerLivePreview({ subscriptions, extensionUri: uri('/extension'), globalState });
     const messages = [];
     let receive;
@@ -189,6 +189,20 @@ test('Live Preview follows by mode, keeps the preview in its subtree and remembe
   // The eye still previews the component itself; navigating finds its page again.
   await app.live.previewComponent(path.join(root, 'src/Card.tsx'), 'Card');
   await expectTarget('Card');
+  await go('src/Card.tsx', '<div>'); await expectTarget('Page', 'Card');
+
+  // Selecting in the map updates an open preview, as the follow mode says, and stays until you navigate.
+  const card = path.join(root, 'src/Card.tsx');
+  await app.live.showSelection(card, 'Badge'); await expectTarget('Page', 'Badge');
+  app.send({ type: 'follow', mode: 'smart' });
+  await app.live.showSelection(card, 'Badge'); await expectTarget('Badge');
+  await sleep(2300);
+  assert.equal(targets().at(-1).name, 'Badge', 'the poll keeps the selection');
+  app.send({ type: 'follow', mode: 'locked' });
+  await app.live.showSelection(path.join(root, 'src/Other.tsx'), 'Other');
+  await sleep(300);
+  assert.equal(targets().at(-1).name, 'Badge', 'Locked keeps the preview');
+  app.send({ type: 'follow', mode: 'page' });
   await go('src/Card.tsx', '<div>'); await expectTarget('Page', 'Card');
   app.stop();
 
