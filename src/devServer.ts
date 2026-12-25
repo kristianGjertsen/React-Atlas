@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { readlink } from 'node:fs/promises';
 import { discoveredServer } from './previewTarget';
 import { execFile } from 'node:child_process';
-import { CONFIG_NAMES, SCAN_GLOB, configAbove, packageManagerFor, projectAt, viteServersIn, type ProcessInfo, type ViteProject } from './viteProject';
+import { CONFIG_NAMES, SCAN_GLOB, configAbove, configIn, packageManagerFor, projectAt, usesPnp, viteServersIn, type ProcessInfo, type ViteProject } from './viteProject';
 import { SCAN_EXCLUDE } from './scan';
 
 /** What Live Preview shows when no dev server with the plugin is running, with an optional button. */
@@ -53,7 +53,7 @@ async function stop(pids: number[]) {
 }
 
 export function registerDevServers(context: vscode.ExtensionContext): DevServers {
-  /** Terminals React Atlas started a dev server in, per vite.config. */
+  /** Terminals React Atlas started a dev server in, per project config file. */
   const terminals = new Map<string, vscode.Terminal>();
   const readyListeners: (() => void)[] = [];
   let disposed = false;
@@ -93,8 +93,9 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
     terminal.show(true);
     // A project whose vite.config already adds the plugin runs its own dev script. Others get their Vite with the
     // plugin added, through the shell so the project's usual Node version (nvm, Volta, PATH) is used.
-    if (project.inConfig) terminal.sendText(project.devScript ? `${managerFor(project)} run dev` : 'npx vite');
-    else terminal.sendText(`node ${quote(launcher)} ${quote(project.root)}`);
+    const pnp = usesPnp(project.packageDir);
+    if (project.inConfig) terminal.sendText(project.devScript ? `${managerFor(project)} run dev` : pnp ? 'yarn vite' : 'npx vite');
+    else terminal.sendText(`${pnp ? 'yarn node' : 'node'} ${quote(launcher)} ${quote(project.root)}`);
     void waitUntilReady(project, terminal);
   }
 
@@ -115,8 +116,12 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
     if (fromEditor) return fromEditor;
     const projects: ViteProject[] = [];
     for (const workspaceFolder of vscode.workspace.workspaceFolders ?? []) {
-      for (const config of await vscode.workspace.findFiles(new vscode.RelativePattern(workspaceFolder, SCAN_GLOB), SCAN_EXCLUDE, 20)) {
-        const project = projectAt(config.fsPath, workspaceFolder.uri.fsPath);
+      const find = (glob: string, limit: number) => vscode.workspace.findFiles(new vscode.RelativePattern(workspaceFolder, glob), SCAN_EXCLUDE, limit);
+      const configs = (await find(SCAN_GLOB, 20)).map(uri => uri.fsPath);
+      // Projects without a vite.config.
+      for (const uri of await find('**/package.json', 200)) if (configIn(path.dirname(uri.fsPath)) === uri.fsPath) configs.push(uri.fsPath);
+      for (const config of configs) {
+        const project = projectAt(config, workspaceFolder.uri.fsPath);
         if (project?.react) projects.push(project);
       }
     }
@@ -131,7 +136,7 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
     vscode.window.onDidCloseTerminal(closed => { for (const [config, terminal] of terminals) if (terminal === closed) terminals.delete(config); }),
     vscode.commands.registerCommand('reactAtlas.startDevServer', async () => {
       const project = await pick();
-      if (!project) { void vscode.window.showInformationMessage('Live Preview works with Vite projects, and React Atlas found no vite.config with React in this workspace.'); return; }
+      if (!project) { void vscode.window.showInformationMessage('Live Preview works with Vite projects, and React Atlas found none with React in this workspace.'); return; }
       await start(project);
     }),
   );
@@ -142,7 +147,7 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
       const folder = file ? folderOf(file) : undefined;
       const config = file && folder ? configAbove(file, folder.uri.fsPath) : undefined;
       const project = config ? projectFor(config) : undefined;
-      if (!project) return { message: 'Live Preview works with Vite projects. No vite.config was found for this file.' };
+      if (!project) return { message: 'Live Preview works with Vite projects. No Vite project was found for this file.' };
       if (terminals.has(project.config)) return {
         message: `Waiting for the dev server for ${project.name} in the terminal "React Atlas: ${project.name}". If it stopped, start it again.`,
         action: { label: 'Start Again', title: 'Close that terminal and start the dev server again', kind: 'dev', config: project.config },
@@ -155,8 +160,8 @@ export function registerDevServers(context: vscode.ExtensionContext): DevServers
       };
     },
     async act(kind, config) {
-      // The webview only names a config; it must still be a vite.config of a project in this workspace.
-      if (kind !== 'dev' || typeof config !== 'string' || !CONFIG_NAMES.includes(path.basename(config))) return;
+      // The webview only names a config; it must still belong to a Vite project in this workspace.
+      if (kind !== 'dev' || typeof config !== 'string' || ![...CONFIG_NAMES, 'package.json'].includes(path.basename(config))) return;
       const project = projectFor(config);
       if (project) await start(project);
     },

@@ -42,4 +42,4 @@ runtime/             Vite plugin for Live Preview and inspection on localhost, a
 
 ## How Live Preview reaches a project
 
-`runtime/` holds the Vite plugin. The build bundles it into `dist/runtime/vite-plugin.mjs` with TypeScript included, next to the files it reads at run time and TypeScript's `lib.*.d.ts`. **Start Dev Server** runs `dist/runtime/start-dev.mjs`, which loads the project's own Vite and calls `createServer` with the plugin added, so no file in the project changes.
+`runtime/` holds the Vite plugin. The build bundles it into `dist/runtime/vite-plugin.mjs` with TypeScript included, next to the files it reads at run time and TypeScript's `lib.*.d.ts`. **Start Dev Server** runs `dist/runtime/start-dev.mjs`, which loads the project's own Vite and calls `createServer` with the plugin and the options of the project's `dev` script (`runtime/dev-script.mjs`) added, so no file in the project changes.

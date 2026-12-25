@@ -8,9 +8,9 @@ export const CONFIG_NAMES = ['vite.config.ts', 'vite.config.mts', 'vite.config.j
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
 export interface ViteProject {
-  /** The vite.config file. */
+  /** The vite.config file, or package.json in a project without one. */
   config: string;
-  /** The folder of vite.config, where the plugin's discovery file is written. */
+  /** The folder of that file, where the plugin's discovery file is written. */
   root: string;
   /** The nearest folder with a package.json, where the dev server runs. */
   packageDir: string;
@@ -34,8 +34,32 @@ const dependencies = (pkg: Record<string, unknown>) => ({
   ...(pkg.dependencies as object), ...(pkg.devDependencies as object), ...(pkg.peerDependencies as object),
 }) as Record<string, string>;
 
-/** The Vite project a vite.config belongs to, looking for package.json no higher than `stop`. */
+/** Vite needs no config file: a folder with index.html whose package.json uses Vite is a project too. */
+function usesVite(dir: string) {
+  if (!existsSync(path.join(dir, 'index.html'))) return false;
+  const pkg = readJson(path.join(dir, 'package.json'));
+  if (!pkg) return false;
+  const dev = (pkg.scripts as Record<string, unknown> | undefined)?.dev;
+  return 'vite' in dependencies(pkg) || (typeof dev === 'string' && /\bvite\b/.test(dev));
+}
+
+/** The file that marks `dir` as a Vite project: its vite.config, or package.json when there is none. */
+export function configIn(dir: string): string | undefined {
+  const name = CONFIG_NAMES.find(name => existsSync(path.join(dir, name))) ?? (usesVite(dir) ? 'package.json' : undefined);
+  return name && path.join(dir, name);
+}
+
+/** Yarn Plug'n'Play: there is no node_modules, and packages are found only by a Node that Yarn starts. */
+export function usesPnp(dir: string): boolean {
+  if (existsSync(path.join(dir, '.pnp.cjs'))) return true;
+  const parent = path.dirname(dir);
+  return parent !== dir && usesPnp(parent);
+}
+
+/** The Vite project a file from `configIn` belongs to, looking for package.json no higher than `stop`. */
 export function projectAt(config: string, stop: string): ViteProject | undefined {
+  const configless = path.basename(config) === 'package.json';
+  if (configless && configIn(path.dirname(config)) !== config) return undefined;
   let source: string;
   try { source = readFileSync(config, 'utf8'); } catch { return undefined; }
   const root = path.dirname(config);
@@ -51,16 +75,17 @@ export function projectAt(config: string, stop: string): ViteProject | undefined
     config, root, packageDir,
     name: typeof pkg.name === 'string' && pkg.name ? pkg.name : path.basename(packageDir),
     react: 'react' in deps || '@vitejs/plugin-react' in deps || '@vitejs/plugin-react-swc' in deps,
-    inConfig: usesPlugin(source),
+    inConfig: !configless && usesPlugin(source),
     devScript: typeof (pkg.scripts as Record<string, unknown> | undefined)?.dev === 'string',
   };
 }
 
-/** The vite.config nearest above `file`, no higher than `stop`. */
+/** The vite.config, or package.json of a project without one, nearest above `file`, no higher than `stop`. */
 export function configAbove(file: string, stop: string): string | undefined {
   let dir = path.dirname(file);
   while (inside(dir, stop)) {
-    for (const name of CONFIG_NAMES) if (existsSync(path.join(dir, name))) return path.join(dir, name);
+    const config = configIn(dir);
+    if (config) return config;
     if (dir === stop) break;
     dir = path.dirname(dir);
   }

@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const result = await build({ entryPoints: ['src/viteProject.ts'], bundle: true, platform: 'node', format: 'cjs', write: false });
 const module = { exports: {} };
 new Function('module', 'exports', 'require', result.outputFiles[0].text)(module, module.exports, require);
-const { projectAt, configAbove, packageManagerFor, viteServersIn } = module.exports;
+const { projectAt, configAbove, packageManagerFor, viteServersIn, usesPnp } = module.exports;
 
 test('Live Preview finds the Vite project of a file, and whether its vite.config already adds the plugin', t => {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ra-project-')));
@@ -52,4 +52,27 @@ test('a dev server already running for the project is found, so it can be stoppe
   ];
   assert.deepEqual(viteServersIn(processes, [app]).map(p => p.pid), [2, 3, 5]);
   assert.deepEqual(viteServersIn(processes, [other]).map(p => p.pid), [4]);
+});
+
+test('a Vite project without vite.config is found by its package.json and index.html', t => {
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'ra-configless-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (file, text) => { mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); writeFileSync(path.join(root, file), text); };
+  write('package.json', JSON.stringify({ name: 'monorepo', devDependencies: { vite: '^8.0.0' } }));
+  write('web/package.json', JSON.stringify({ name: 'react-atlas-user', dependencies: { react: '^19.0.0' }, devDependencies: { vite: '^8.0.0' } }));
+  const file = path.join(root, 'web/src/App.tsx');
+  assert.equal(configAbove(file, root), undefined, 'a package without index.html is not an app');
+  write('web/index.html', '');
+  const config = path.join(root, 'web/package.json');
+  assert.equal(configAbove(file, root), config);
+  const project = projectAt(config, root);
+  assert.equal(project.root, path.join(root, 'web'));
+  assert.equal(project.react && !project.inConfig, true);
+  assert.equal(projectAt(path.join(root, 'package.json'), root), undefined);
+  write('web/vite.config.ts', 'export default {};');
+  assert.equal(configAbove(file, root), path.join(root, 'web/vite.config.ts'));
+
+  assert.equal(usesPnp(path.join(root, 'web')), false);
+  write('.pnp.cjs', '');
+  assert.equal(usesPnp(path.join(root, 'web')), true);
 });

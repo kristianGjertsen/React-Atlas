@@ -15,7 +15,7 @@ const configs = [
 ];
 await mkdir('dist/runtime', { recursive: true });
 // Read from disk next to the plugin at run time.
-for (const file of ['bridge.js', 'isolated-client.js', 'start-dev.mjs']) await copyFile('runtime/' + file, 'dist/runtime/' + file);
+for (const file of ['bridge.js', 'isolated-client.js', 'start-dev.mjs', 'dev-script.mjs']) await copyFile('runtime/' + file, 'dist/runtime/' + file);
 // The type checker that generates sample props needs the standard library types (Date, Array, Promise).
 for (const file of await readdir('node_modules/typescript/lib')) {
   if (/^lib\..*\.d\.ts$|^lib\.d\.ts$/.test(file)) await copyFile('node_modules/typescript/lib/' + file, 'dist/runtime/' + file);

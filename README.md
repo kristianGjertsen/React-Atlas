@@ -62,13 +62,15 @@ Open a `.tsx` or `.jsx` file and click the **Live Preview** icon in the editor t
 
 Live Preview works with projects that use [Vite](https://vite.dev). Everything else in React Atlas works without any setup.
 
-Click **Start Dev Server** in the Live Preview panel, or run **React Atlas: Start Dev Server with Live Preview** from the Command Palette. React Atlas starts your project's own Vite dev server in a terminal, from your own `vite.config`, with Live Preview added. The terminal shows while the server starts, and Live Preview comes back when it is ready. Nothing in your project changes, so there is nothing to install, commit or push.
+Click **Start Dev Server** in the Live Preview panel, or run **React Atlas: Start Dev Server with Live Preview** from the Command Palette. React Atlas starts your project's own Vite dev server in a terminal, from your own `vite.config` if you have one, with Live Preview added. The terminal shows while the server starts, and Live Preview comes back when it is ready. Nothing in your project changes, so there is nothing to install, commit or push.
 
 It is your usual dev server: open its localhost address in the browser as always. There you can also hold **Option** (Alt on Windows and Linux) to highlight a component and click to open it in VS Code.
 
 If the project's dev server is already running, for example from `npm run dev`, React Atlas offers to stop it and start it again with Live Preview.
 
-Options you pass to Vite in your `dev` script, such as `--port 3000`, are not used. Put them in `vite.config` instead.
+Options and environment variables for Vite in your `dev` script, such as `vite --port 3000` or `--mode staging`, are used too. The script itself is not run, so other commands in it, such as an API server, are not started. If Vite is started through another tool, such as `concurrently`, its options are not read: the terminal says so, and you can put them in `vite.config` instead.
+
+Yarn Plug'n'Play works as well: React Atlas then starts the server through `yarn node`.
 
 If your components need providers such as a theme, a query client or auth, create `react-atlas.preview.tsx` in the project root that exports a wrapper by default:
 

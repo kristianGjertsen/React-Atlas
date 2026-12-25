@@ -2,7 +2,7 @@
   "name": "react-atlas-vscode",
   "displayName": "React-Atlas",
   "description": "Navigate React pages and component trees, order files by component flow, and preview components in isolation.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "Kristian-Gjertsen",
   "license": "MIT",
   "icon": "icons/marketplace.png",
