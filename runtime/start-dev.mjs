@@ -13,7 +13,8 @@ function projectVite() {
   let manifest;
   try { manifest = require.resolve('vite/package.json'); } catch { return undefined; }
   const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
-  const entry = pkg.exports?.['.']?.import ?? pkg.module ?? pkg.main;
+  const main = pkg.exports?.['.'];
+  const entry = typeof main === 'string' ? main : main?.import ?? main?.default ?? pkg.module ?? pkg.main;
   const file = typeof entry === 'string' ? entry : entry?.default;
   return file && pathToFileURL(path.join(path.dirname(manifest), file)).href;
 }
